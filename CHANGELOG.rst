@@ -310,6 +310,10 @@ Fixed
 - Types from modules with non-ASCII names were shown in help with part of the
   module path, e.g. ``módulo.Genérico[int]`` instead of ``Genérico[int]``
   (`#1050 <https://github.com/mauvilsa/jsonargparse/pull/1050>`__).
+- A subscripted generic class type, e.g. ``Base[int]``, rejected the
+  ``init_args`` of a subclass given as ``class_path``, with an error like
+  ``Option 'depth' is not accepted`` (`#1055
+  <https://github.com/mauvilsa/jsonargparse/pull/1055>`__).
 
 Changed
 ^^^^^^^
