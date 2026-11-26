@@ -310,6 +310,10 @@ Fixed
 - Types from modules with non-ASCII names were shown in help with part of the
   module path, e.g. ``módulo.Genérico[int]`` instead of ``Genérico[int]``
   (`#1050 <https://github.com/mauvilsa/jsonargparse/pull/1050>`__).
+- A ``str`` value that names a file with plain text, for a type that accepts
+  ``str`` and is added with ``sub_configs=True``, e.g. ``str | SomeClass``,
+  was replaced by the content of the file (`#1056
+  <https://github.com/mauvilsa/jsonargparse/pull/1056>`__).
 
 Changed
 ^^^^^^^
