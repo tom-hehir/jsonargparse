@@ -6,7 +6,7 @@ rest. Draft texts are in [`prs/`](prs/) and [`issues/`](issues/); IDs link to
 [`inventory.md`](inventory.md).
 
 - **Branches**: on the fork, each cut from upstream `main` at 3b30c14, except
-  J59, on `main` at cc53487, and J24, rebased on `main` at 2656bf3.
+  J59 and J24, rebased on `main` at 2656bf3.
 - **Checks on every branch**: the new tests fail without the fix and pass with
   it; the full upstream suite passes on Python 3.12 and 3.14, apart from 2
   argcomplete tests that also fail on untouched `main` here; changed lines are

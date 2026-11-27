@@ -548,7 +548,7 @@ deserializer `str`, and the `PathLike` arm is tried before `None`.
 🟠 **S2** · trivial · likely-bug · hit in 4 of 6 · [`J59_unset_sentinel_none_dumped_as_text.py`](repros/J59_unset_sentinel_none_dumped_as_text.py)
 
 > [!NOTE]
-> **🔧 Fix branch**: `fix-unset-sentinel-none-dump`, opened as [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) (text in `prs/`), on main cc53487. Also applies cleanly to v4.
+> **🔧 Fix branch**: `fix-unset-sentinel-none-dump`, opened as [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) (text in `prs/`), rebased on main 2656bf3 after a changelog conflict. Also applies cleanly to v4.
 
 **In short:** with `set_parsing_settings(unset_sentinel=True)`, a `None` in a
 field typed `Path | None`, `os.PathLike | None` or `timedelta | None` is dumped
@@ -610,7 +610,7 @@ same pattern with a non-`None` value.
 **Fix:** in `sort_subtypes_for_union`, when the value is `None`, try `NoneType`
 first (two lines, on the fix branch with a test). The repro, the `None` part of
 [J13](#j13) (`--p=null` for `os.PathLike | None`) and the project cases all
-pass, and so does jsonargparse's own suite (2988 passed on main cc53487). It
+pass, and so does jsonargparse's own suite (2990 passed after the rebase on main 2656bf3). It
 replaces the narrower fix in the Callable branch tried first.
 
 #### <a id="j14"></a>J14 A `str` value that names an existing file is replaced by the file's contents

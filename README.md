@@ -11,7 +11,7 @@ priority first), then the other open items.
 
 Every issue ID links to a longer description in [`inventory.md`](inventory.md),
 with a standalone script in [`repros/`](repros/). Each fix branch is cut from
-`main` (3b30c14; J59 from cc53487, J24 from 2656bf3); its new tests fail without the fix, the full test suite passes
+`main` (3b30c14; J59 and J24 from 2656bf3); its new tests fail without the fix, the full test suite passes
 on Python 3.12 and 3.14, and ruff and mypy report nothing new.
 
 **Severity** (estimated): **S1** silent wrong values or lost validation in normal
