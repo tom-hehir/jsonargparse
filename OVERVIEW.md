@@ -112,8 +112,33 @@ Not included:
 
 **S2** · 2 of 6 · [inventory](inventory.md#j15) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-subscripted-generic-init-args) · [draft](prs/fix-subscripted-generic-init-args.md)
 
-- **What goes wrong:** if the type is `Model[int]`, a subclass given as
-  `class_path` can't take its own parameters. With a plain `Model`, it can.
+- **What goes wrong:** generics let a base class take a type parameter. Here
+  `Model[T]` is "a model whose `value` is a T", and `IntModel` is a model for
+  ints that adds its own `depth` parameter:
+
+  ```python
+  class Model(Generic[T]):
+      def __init__(self, value: Optional[T] = None): ...
+
+  class IntModel(Model[int]):
+      def __init__(self, depth: int = 1): ...
+
+  parser.add_argument("--model", type=Model[int])   # "any Model for ints"
+  parser.parse_args(["--model=__main__.IntModel", "--model.depth=2"])
+  # error: Option 'depth' is not accepted
+  ```
+
+  - `IntModel` is a valid `Model[int]`, so `--model.depth=2` should be
+    accepted. For a `class_path`, jsonargparse normally reads the parameters
+    of the class given, here `IntModel`, which has `depth`.
+  - Because the type is written `Model[int]`, it reads the parameters of
+    `Model[int]` instead: `value: Optional[int]`, with `T` filled in as `int`.
+    That is right when the `class_path` is `Model` itself, but it does this
+    whatever class is given, so `depth` is rejected.
+  - With a plain `Model` type there's no `T` to fill in, so it reads
+    `IntModel`'s own parameters and works.
+- **Fix:** fill in `T` only when the `class_path` is the generic class itself;
+  otherwise read the given class's parameters.
 - **Impact:**
   - One project added per-type marker ABCs to avoid it: 15 files, +293 lines,
     plus a review rule.
@@ -125,8 +150,33 @@ Not included:
 
 **S2** · 1 of 6, possibly 2 · broken since 4.50 · [inventory](inventory.md#j26) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-tagged-union-instance-default) · [draft](prs/fix-tagged-union-instance-default.md)
 
-- **What goes wrong:** take a union `A | B` whose members are told apart by a
-  `type: Literal[...]` field. With `default=A()`, a value for `B` is rejected.
+- **What goes wrong:** a common way to say "this setting is one of several
+  shapes" is a union of dataclasses, each marked by a `type` field:
+
+  ```python
+  @dataclass
+  class A:
+      type: Literal["a"] = "a"
+
+  @dataclass
+  class B:
+      type: Literal["b"] = "b"
+      x: int = 0
+
+  parser.add_argument("--u", type=A | B, default=A())
+  parser.parse_args(['--u={"type": "b", "x": 3}'])
+  # rejected; expected B(x=3)
+  ```
+
+  - Since 4.50, a new value for a field with a default instance is treated as
+    an edit of that default, so that a partial value like `{"x": 3}` changes
+    one field and keeps the rest.
+  - In a union, every member is then tried as an edit of `A()`. A value with
+    `type: b` can never be a valid edit of `A`, whose `type` must be `"a"`, so
+    nothing matches and switching to `B` is impossible.
+- **Fix:** if no member accepts the value as an edit of the default, try again
+  without the default, so each member is checked on its own. Values that
+  already parse are unaffected.
 - **Impact:** one project carried a `<4.50` version cap because of it.
 - **Workaround:** give the value with dotted flags (`--u.type=b`), or drop the
   default.
