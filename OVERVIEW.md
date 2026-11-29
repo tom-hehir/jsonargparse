@@ -10,8 +10,11 @@ The [README](README.md) has the tables with line counts and links, and
 
 Not included:
 
-- J59, opened upstream as
-  [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044);
+- J59 and J24, opened upstream as
+  [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) and
+  [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045). Until J24 is
+  merged, its workaround is to reload a config only with the code version that
+  saved it;
 - J01's Protocol case, fixed upstream by
   [#1043](https://github.com/mauvilsa/jsonargparse/pull/1043);
 - J07, which needs a change in Lightning (a PR is open there);
@@ -21,7 +24,6 @@ Not included:
 **At a glance**
 
 - **Silent wrong results:**
-  - [J24](#j24-a-saved-config-loses-a-defaults-arguments): a saved config doesn't record a default's hyperparameters;
   - [J04](#j04--j44-a-whole-class-silently-loses-validation): validation turned off for a whole class;
   - [J06](#j06-a-later-config-drops-a-dict-fields-other-keys) and [J05](#j05-overriding-one-field-of-a-plain-class-default-loses-its-other-values): values dropped by overrides.
 - **Most awkward workarounds:**
@@ -36,25 +38,6 @@ Not included:
 ## Bugs with a fix branch
 
 ### Higher priority
-
-#### J24: a saved config loses a default's arguments
-
-**S2** · 1 of 6 · [inventory](inventory.md#j24) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-protocol-class-default-dump) · [draft](prs/fix-protocol-class-default-dump.md)
-
-- **What goes wrong:**
-  - Take a field typed as a callable that returns a class, such as a callable
-    Protocol, whose default is a class. When the default sits inside another
-    default instance or in a union, it is saved as a bare import path, with no
-    `init_args`.
-  - So the saved config leaves out the hyperparameters. It reloads to the same
-    values today, but if the default in the code changes later, an old config
-    silently gives different values.
-  - Values that are overridden are saved in full; only untouched defaults are
-    affected.
-- **Impact:** the saved config of every training run in one project.
-- **Workaround:** save the code version with each config, and reload a config
-  only with that version. That project already records the commit, branch and
-  dirty state with each run.
 
 #### J16 + J39: some dataclass defaults are rejected
 

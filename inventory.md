@@ -793,7 +793,7 @@ only through `.py` files.
 🟠 **S2** · small · likely-bug · hit in 1 of 6 · [`J24_protocol_class_default_dump.py`](repros/J24_protocol_class_default_dump.py)
 
 > [!NOTE]
-> **🔧 Fix branch**: `fix-protocol-class-default-dump` (draft PR in `prs/`), rebased on main 2656bf3 (2026-11-27).
+> **🔧 Fix branch**: `fix-protocol-class-default-dump`, opened as [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045) (text in `prs/`), on main 2656bf3.
 
 **In short:** take `discrete: Factory = Decoder`, where `Factory` is a
 `__call__` Protocol. When this default sits inside a dataclass default
