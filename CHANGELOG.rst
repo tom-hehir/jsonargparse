@@ -310,6 +310,14 @@ Fixed
 - Types from modules with non-ASCII names were shown in help with part of the
   module path, e.g. ``módulo.Genérico[int]`` instead of ``Genérico[int]``
   (`#1050 <https://github.com/mauvilsa/jsonargparse/pull/1050>`__).
+- A dataclass instance as default of a union, ``Optional`` or subclass type was
+  rejected when it had attributes that are not ``__init__`` parameters, e.g.
+  ``init=False`` fields or attributes set in ``__post_init__``, with an error
+  like ``Option '_cache' is not accepted`` (`#1054
+  <https://github.com/mauvilsa/jsonargparse/pull/1054>`__).
+- A dataclass instance with ``slots=True`` as default failed with ``vars()
+  argument must have __dict__ attribute`` (`#1054
+  <https://github.com/mauvilsa/jsonargparse/pull/1054>`__).
 
 Changed
 ^^^^^^^
