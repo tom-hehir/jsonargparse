@@ -1,6 +1,6 @@
 # Fix None dumped as text for some union types with unset_sentinel=True
 
-Branch: `fix-unset-sentinel-none-dump` (three commits, rebased on main 2656bf3 after a changelog conflict). Opened as [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) on 2026-11-27.
+Branch: `fix-unset-sentinel-none-dump` (three commits, rebased on main 2656bf3 after a changelog conflict). Opened as [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) on 2026-11-27, and merged on 2026-12-03 with the maintainer's own approach (see the PR), so the text below is the one first opened, not what was merged.
 
 ---
 

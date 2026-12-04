@@ -26,6 +26,14 @@ three versions takes about two and a half minutes (J08 and J29 time parses
 deliberately). Some scripts call themselves in a subprocess to get a clean
 process-wide setting (J11, J12, J18, J23, J31).
 
+## Rerun (2026-12-04)
+
+Rerun on upstream `main` at 83a2be6 and the `v4` branch at 4fe8ca7, against
+2656bf3 and 74e9540 before them. Changed results: on main, J13 (`null`),
+J24, J30, J37 (the serializer rows) and J59 no longer reproduce; on v4, J30 no
+longer reproduces. J13's `--p=7` coercion and J37's `Unset` reload still show
+in the output, as expected. Every other result is unchanged.
+
 ## Results (2026-11-24)
 
 ✗ the problem was reproduced; ✓ it was not. "v5" is 5.0.0rc2 plus main at

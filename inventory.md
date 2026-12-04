@@ -75,7 +75,6 @@ discussion upstream, not a bug report.
 | [J19](#j19) | A pre-validation interpolation hook, or document `set_loader` for env expansion | 5 of 6 projects hand-roll placeholder strategies | omegaconf mode exists; `set_loader` already works for config files | 🟠 S2 |
 | [J20](#j20) | A spec-only type (e.g. `Spec[T]`) that validates a `class_path` but returns the spec | One project wrote and later removed a ~700-line deferred-recipe layer | New API surface; `lazy_instance` partly covers it | 🟠 S2 |
 | [J11](#j11) | Under subclass mode, keep reading section files and list nested options in `--help` | The mode is the only way to get `class_path` on dataclasses | The field really is subclass-typed then | 🟠 S2 |
-| [J30](#j30) | Treat `Any`/`object` values as data (no Namespace conversion, no filling, no mutation) | Consumers get Namespaces with filled defaults they never wrote | v5 already turns instantiation off; some users want filling | 🟡 S3 |
 | [J22](#j22) | Keep explicit `null`s that differ from the default in `dump()` | Lossy default dump | `skip_unset=False` is a clean workaround on 4.x and v5 | 🟡 S3 |
 | [J41](#j41) | Dotted overrides and links into list indices (and links into dict keys) | Lists of stages can't be patched from the CLI | Medium effort; `+=` append exists | 🟡 S3 |
 | [J38](#j38) | Accept a function `class_path` whose return is a TypeVar bound by the field type | Loader functions with a generic return can't be used | Narrow use | 🟡 S3 |
@@ -89,41 +88,50 @@ Points about v5, relevant to the release-candidate thread
 (mauvilsa/jsonargparse#999). Every v5-only test failure in our five suites
 traced to [J01](#j01), [J07](#j07), [J23](#j23), [J30](#j30)'s sklearn case, or
 [J45](#j45)'s renames; nothing else broke.
-With `unset_sentinel=True` on, [J59](#j59) also breaks saved configs.
+With `unset_sentinel=True` on, [J59](#j59) also broke saved configs, until [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044).
+🟢 marks the points the maintainer has since addressed.
 
-1. **[J23](#j23): a required `X | None` parameter can't take `null` with the
+1. 🟢 **[J23](#j23): a required `X | None` parameter can't take `null` with the
    default settings.** Intended (#678, #969); `unset_sentinel=True` is the way
-   to allow it, and it works for us once [J59](#j59) is fixed. Suggestion: say so in the migration guide's "become required" entry and in
-   the v4 deprecation message. Docs only, not an issue.
+   to allow it, and it works for us now that [J59](#j59) is fixed. Suggestion: say so in the migration guide's "become required" entry and in
+   the v4 deprecation message. Docs only, not an issue. **Done:** the guide's
+   entry now says this, and to set it only after moving to v5 ([#1046](https://github.com/mauvilsa/jsonargparse/pull/1046), [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047)).
 2. **[J07](#j07): LightningCLI 2.6.x doesn't run on v5.** It calls APIs v5
    removed. Lightning caps `jsonargparse<5` only in its extras, so a fresh
    install of a project without its own `<5` picks v5 and breaks, while
    `--help` and `--print_config` still work and give false confidence. The
    draft Lightning-AI/pytorch-lightning#22014 covers it. Suggestion: a note in the
    guide on LightningCLI's status, and confirmation that
-   `instantiate(..., instantiators=...)` is stable API.
+   `instantiate(..., instantiators=...)` is stable API. **Partly done:** the
+   guide now says to keep `jsonargparse<5` until a Lightning release supports
+   v5 ([#1046](https://github.com/mauvilsa/jsonargparse/pull/1046), [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047)). The Lightning PR is still open.
 3. 🟢 **[J01](#j01), the Protocol case, is fixed** on main by #1043 (merged
    2026-11-27). The same problem with `Callable[..., Class]` remains, since
    4.52, not new in v5. Its fix is held back locally, since it relaxes a check
    added on purpose in 4.52 (#959).
-4. **Gaps in the migration guide** ([J45](#j45)):
+4. **Gaps in the migration guide** ([J45](#j45)). 🟢 marks the ones the guide
+   now covers ([#1046](https://github.com/mauvilsa/jsonargparse/pull/1046), [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047)):
    - the `add_instantiator` row says to use `instantiators=`, while the v4
      deprecation message says to use the global function;
-   - `merge_config` is called "internal API", but it was public;
+   - 🟢 `merge_config` is called "internal API", but it was public (now
+     `parse_object(a, namespace=b, defaults=False, env=False)`);
    - subclasses that override `instantiate(self, namespace,
      instantiate_groups=True)` must now forward `**kwargs`;
-   - untyped constructor parameters of third-party classes (sklearn
+   - 🟢 untyped constructor parameters of third-party classes (sklearn
      meta-estimators) now receive a `Namespace` and fail with
-     `'Namespace' object has no attribute '__sklearn_tags__'` ([J30](#j30));
-   - the union error no longer starts with "Does not validate against any of
+     `'Namespace' object has no attribute '__sklearn_tags__'` ([J30](#j30);
+     specs in `Any` are now kept as the given dict);
+   - 🟢 the union error no longer starts with "Does not validate against any of
      the Union subtypes", which downstream code matched on ([J28](#j28));
-   - the `omegaconf>=2.4.0` floor is only in the changelog;
+   - 🟢 the `omegaconf>=2.4.0` floor is only in the changelog;
    - removed methods give a bare `AttributeError`; a `__getattr__` pointing to
      the guide would help.
 5. **No public warning class** ([J48](#j48)). Projects filter Lightning-triggered
    warnings in pytest with `jsonargparse._deprecated.JsonargparseDeprecationWarning`;
    on v5 pytest reports "Failed to import filter module" and the filter does
    nothing. Suggestion: export `JsonargparseWarning` and its deprecation subclass.
+   **Partly done:** the guide now says to remove such filters, since the
+   deprecations they silence are gone ([#1047](https://github.com/mauvilsa/jsonargparse/pull/1047)). No public class was added.
 6. **`JSONARGPARSE_DEBUG=1` raises** `ValueError: Invalid boolean value`, so a
    common way of turning on debug output aborts the program. By design since
    4.47 (only `true`/`false`), so not a v5 regression; accepting `1`/`0`, or
@@ -133,6 +141,11 @@ With `unset_sentinel=True` on, [J59](#j59) also breaks saved configs.
    `jsonargparse.Unset` default no longer reloads (import-path denylist,
    [J37](#j37)).
 8. 🟢 **What v5 fixed for us** (see [Fixed upstream](#resolved)):
+   - `None` dumped as text with `unset_sentinel=True` ([J59](#j59), our [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044),
+     finished by the maintainer), which also fixed the registered-serializer
+     part of [J37](#j37) and `--p=null` for `os.PathLike` ([J13](#j13));
+   - a class default saved without its `init_args` ([J24](#j24), our [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045));
+   - `class_path` specs in `Any` kept as given ([J30](#j30), [#1046](https://github.com/mauvilsa/jsonargparse/pull/1046), [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047));
    - nested `class_path` parse time ([J08](#j08), our #1036): 35 and 17 CPU s
      down to 3.8 s on real configs, and about 3x faster on another project;
    - quadratic list parsing ([J29](#j29));
@@ -159,13 +172,13 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 | [J04](#j04) | Dataclass with a non-first base from another module: every field silently unvalidated 🔧 | bug | 🔴 S1 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J04_mixin_base_unvalidated.py`](repros/J04_mixin_base_unvalidated.py) |
 | [J05](#j05) | Plain-class instance default: a partial override silently discards its values | bug | 🔴 S1 | small–medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py) |
 | [J06](#j06) | Dict fields in overlays: key set replaced, surviving keys merged; dotted form merges | intended-but-awkward | 🔴 S1 | medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J06_dict_overlay_key_set.py`](repros/J06_dict_overlay_key_set.py) |
-| [J07](#j07) | LightningCLI 2.6.x calls APIs removed in v5 | lightning-interplay | 🔴 S1 | small (Lightning) | n/a (PR open) | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J07_lightningcli_removed_v5_apis.py`](repros/J07_lightningcli_removed_v5_apis.py) |
+| [J07](#j07) | LightningCLI 2.6.x calls APIs removed in v5; the migration guide now notes it | lightning-interplay | 🔴 S1 | small (Lightning) | n/a (PR open) | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J07_lightningcli_removed_v5_apis.py`](repros/J07_lightningcli_removed_v5_apis.py) |
 | [J02](#j02) | Protocol matching needs identical annotations: jaxtyping never equal; Modules need `-> Any` | bug | 🟠 S2 | small | likely-bug / debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J02_protocol_exact_annotations.py`](repros/J02_protocol_exact_annotations.py) |
 | [J09](#j09) | Container defaults of dataclasses dump as "Unable to serialize instance" 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J09_undumpable_container_defaults.py`](repros/J09_undumpable_container_defaults.py) |
 | [J10](#j10) | Global settings: not idempotent, no public getter, no scope 🔧 | missing-feature | 🟠 S2 | small | likely-bug / debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J10_global_settings_not_idempotent.py`](repros/J10_global_settings_not_idempotent.py) |
 | [J11](#j11) | Subclass mode: section files rejected, nested options hidden from `--help`, dump shape changes | intended-but-awkward | 🟠 S2 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J11_subclass_mode_side_effects.py`](repros/J11_subclass_mode_side_effects.py) |
 | [J12](#j12) | Error messages bury the cause | error-message | 🟠 S2 | medium | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ (better) | [`J12_error_messages_bury_cause.py`](repros/J12_error_messages_bury_cause.py) |
-| [J13](#j13) | `os.PathLike` stringifies anything; CLI `null` becomes `"None"` 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J13_pathlike_null_and_coercion.py`](repros/J13_pathlike_null_and_coercion.py) |
+| [J13](#j13) | `os.PathLike` stringifies anything 🔧; 🟢 CLI `null` becoming `"None"` fixed by #1044 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J13_pathlike_null_and_coercion.py`](repros/J13_pathlike_null_and_coercion.py) |
 | [J14](#j14) | A `str` value naming an existing file is read as a config (silent) 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J14_str_value_read_as_config_file.py`](repros/J14_str_value_read_as_config_file.py) |
 | [J15](#j15) | Subscripted generic (`Model[int]`) rejects a subclass's `init_args` 🔧 | bug | 🟠 S2 | small (branch) | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J15_subscripted_generic_subclass.py`](repros/J15_subscripted_generic_subclass.py) |
 | [J16](#j16) | Default instance with non-`__init__` attributes rejected under Optional/union/subclass mode 🔧 | bug | 🟠 S2 | small (branch) | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J16_default_instance_nonfield_attrs.py`](repros/J16_default_instance_nonfield_attrs.py) |
@@ -173,21 +186,18 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 | [J18](#j18) | C builtins rejected for `Callable[[Tensor], Tensor]`; stubs setting read once | intended-but-awkward | 🟠 S2 | trivial | intended / likely-bug | 4.51 ✅ 4.53 ❌ v5 ❌ | [`J18_c_builtin_callable.py`](repros/J18_c_builtin_callable.py) |
 | [J19](#j19) | No placeholder interpolation before validation | missing-feature | 🟠 S2 | medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J19_placeholder_in_typed_field.py`](repros/J19_placeholder_in_typed_field.py) |
 | [J20](#j20) | No deferred instantiation (validate a `class_path` now, build later) | missing-feature | 🟠 S2 | medium | debatable | ? (feature) | — |
-| [J23](#j23) | v5: a required `X \| None` can't be given `null` unless `unset_sentinel=True` | v5-migration | 🟠 S2 | n/a | intended | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J23_required_optional_null.py`](repros/J23_required_optional_null.py) |
-| [J24](#j24) | Protocol-typed class default inside a dataclass default or union dumps as a bare path; not a fixpoint 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J24_protocol_class_default_dump.py`](repros/J24_protocol_class_default_dump.py) |
+| [J23](#j23) | v5: a required `X \| None` can't be given `null` unless `unset_sentinel=True`; 🟢 now in the migration guide | v5-migration | 🟠 S2 | n/a | intended | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J23_required_optional_null.py`](repros/J23_required_optional_null.py) |
 | [J25](#j25) | A section file given to a parent group resets nullable sections | intended-but-awkward | 🟠 S2 | small–medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J25_section_file_resets_section.py`](repros/J25_section_file_resets_section.py) |
 | [J26](#j26) | Tagged union with an instance default rejects another member 🔧 | regression-or-pin | 🟠 S2 | small (branch) | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J26_tagged_union_instance_default.py`](repros/J26_tagged_union_instance_default.py) |
 | [J27](#j27) | One unevaluable annotation leaves every field of the class unvalidated 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J27_quoted_forward_ref_in_union.py`](repros/J27_quoted_forward_ref_in_union.py) |
-| [J59](#j59) | With `unset_sentinel=True`, a `None` in `Path`/`timedelta`/Callable `\| None` fields is dumped as text; saved configs don't reload 🔧 | bug | 🟠 S2 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J59_unset_sentinel_none_dumped_as_text.py`](repros/J59_unset_sentinel_none_dumped_as_text.py) |
 | [J22](#j22) | `dump()` drops explicit `null`s; reload gives the default | intended-but-awkward | 🟡 S3 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J22_dump_drops_null.py`](repros/J22_dump_drops_null.py) |
-| [J30](#j30) | `class_path` specs in `Any` fields are converted to Namespaces and filled; input mutated | intended-but-awkward | 🟡 S3 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J30_any_spec_namespace.py`](repros/J30_any_spec_namespace.py) |
 | [J31](#j31) | `stubs_resolver_allow_py_files=True` gives sklearn `Ridge` zero parameters | bug | 🟡 S3 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J31_stubs_py_files_sklearn_ridge.py`](repros/J31_stubs_py_files_sklearn_ridge.py) |
 | [J32](#j32) | `**kwargs`/untyped constructors need hand-written typed wrappers | intended-but-awkward | 🟡 S3 | n/a | intended | ? | — |
 | [J33](#j33) | Recursive PEP 695 alias with a quoted self-reference fails | bug | 🟡 S3 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J33_pep695_recursive_alias.py`](repros/J33_pep695_recursive_alias.py) |
 | [J34](#j34) | A docstring-parser failure silently drops constructor parameters | bug | 🟡 S3 | trivial | likely-bug | ? (not rerun) | — |
 | [J35](#j35) | Stale `--config` in nested parsers of a parser subclass | bug | 🟡 S3 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J35_stale_config_nested_parser.py`](repros/J35_stale_config_nested_parser.py) |
 | [J36](#j36) | Tuple-keyed dicts keep string keys; tuple-key default dump doesn't reload | bug | 🟡 S3 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J36_tuple_keyed_dict.py`](repros/J36_tuple_keyed_dict.py) |
-| [J37](#j37) | Sentinels: `register_type` serializer applied by union arm; `Unset` doesn't reload on v5 | bug | 🟡 S3 | small–medium | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py) |
+| [J37](#j37) | Sentinels: `Unset` doesn't reload on v5; 🟢 `register_type` serializer applied by union arm fixed by #1044 | bug | 🟡 S3 | small–medium | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py) |
 | [J38](#j38) | Function as `class_path` judged by return annotation only | intended-but-awkward | 🟡 S3 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J38_function_class_path_return.py`](repros/J38_function_class_path_return.py) |
 | [J39](#j39) | Slotted dataclass defaults crash (`vars()`) 🔧 | bug | 🟡 S3 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J39_slotted_dataclass_default.py`](repros/J39_slotted_dataclass_default.py) |
 | [J40](#j40) | `null` accepted for non-Optional fields with a default (config only) | intended-but-awkward | 🟡 S3 | small | intended | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J40_null_for_non_optional.py`](repros/J40_null_for_non_optional.py) |
@@ -195,9 +205,9 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 | [J42](#j42) | Saved LightningCLI `config.yaml` doesn't load into `run=False` | lightning-interplay | 🟡 S3 | small (Lightning) | debatable | 4.51 ❌ 4.53 ❌ v5 – ([J07](#j07)) | [`J42_lightning_saved_config_reload.py`](repros/J42_lightning_saved_config_reload.py) |
 | [J43](#j43) | `parse_object` mutates list/dict containers in its input 🔧 | bug | 🟡 S3 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J43_parse_object_mutates_input.py`](repros/J43_parse_object_mutates_input.py) |
 | [J44](#j44) | Inherited dataclass field resolved in the base module's namespace 🔧 | bug | 🟡 S3 | small (with [J04](#j04)) | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J44_inherited_annotation_namespace.py`](repros/J44_inherited_annotation_namespace.py) |
-| [J45](#j45) | v5 migration of our own code, and migration-guide gaps | v5-migration | 🟡 S3 | small | likely (docs) | v5 only | — |
+| [J45](#j45) | v5 migration of our own code, and migration-guide gaps (partly filled by #1046, #1047) | v5-migration | 🟡 S3 | small | likely (docs) | v5 only | — |
 | [J47](#j47) | Failing `default_factory` (validating `__post_init__`) breaks parser construction without context 🔧 | intended-but-awkward | 🟡 S3 | trivial | intended / likely (message) | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J47_default_factory_postinit.py`](repros/J47_default_factory_postinit.py) |
-| [J48](#j48) | No public warning category; private filter path removed in v5 | warning-noise | ⚪ S4 | trivial | debatable | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J48_deprecation_warning_filter.py`](repros/J48_deprecation_warning_filter.py) |
+| [J48](#j48) | No public warning category; private filter path removed in v5; the guide now says to remove such filters | warning-noise | ⚪ S4 | trivial | debatable | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J48_deprecation_warning_filter.py`](repros/J48_deprecation_warning_filter.py) |
 | [J49](#j49) | v5 dumps `init_args: {args: []}` for `nn.Module` subclasses | v5-migration | ⚪ S4 | trivial | likely-bug | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J49_varargs_dump_nn_module.py`](repros/J49_varargs_dump_nn_module.py) |
 | [J50](#j50) | `exit_on_error=True` default raises `SystemExit` in library code | intended-but-awkward | ⚪ S4 | n/a | intended | ? | — |
 | [J51](#j51) | `instantiate` doesn't build a dataclass added at the root | intended-but-awkward | ⚪ S4 | n/a | intended | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J51_instantiate_root_dataclass.py`](repros/J51_instantiate_root_dataclass.py) |
@@ -519,7 +529,12 @@ the `class_path` path already has. Issue draft: `issues/error-message-wording.md
 🟠 **S2** · small · likely-bug · hit in 3 of 6 · [`J13_pathlike_null_and_coercion.py`](repros/J13_pathlike_null_and_coercion.py)
 
 > [!NOTE]
-> **🔧 Fix branch**: `fix-pathlike-coercion` (draft PR in `prs/`).
+> **🟢 Partly fixed upstream**: `--p=null` gives `None` on main since [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044), merged
+> 2026-12-03, which gives `os.PathLike` a deserializer that rejects `None`. The
+> coercion of other values, e.g. `--p=7` giving `'7'`, is still open.
+>
+> **🔧 Fix branch**: `fix-pathlike-coercion` (draft PR in `prs/`). Its `null` part
+> is now upstream, so a rebase would leave only the coercion question.
 
 **In short:** for a field typed `os.PathLike | str | None` (or
 `os.PathLike | None`), `--p=null` on the command line gives the string
@@ -543,75 +558,6 @@ affected.
 deserializer `str`, and the `PathLike` arm is tried before `None`.
 
 **Fix:** a deserializer that accepts only `str`/`PathLike`; try `None` first.
-
-#### <a id="j59"></a>J59 With `unset_sentinel=True`, a `None` is dumped as text when another union member serializes it
-🟠 **S2** · trivial · likely-bug · hit in 4 of 6 · [`J59_unset_sentinel_none_dumped_as_text.py`](repros/J59_unset_sentinel_none_dumped_as_text.py)
-
-> [!NOTE]
-> **🔧 Fix branch**: `fix-unset-sentinel-none-dump`, opened as [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) (text in `prs/`), rebased on main 2656bf3 after a changelog conflict. Also applies cleanly to v4.
-
-**In short:** with `set_parsing_settings(unset_sentinel=True)`, a `None` in a
-field typed `Path | None`, `os.PathLike | None` or `timedelta | None` is dumped
-as the bare text `None`, which reloads as the string `'None'` or fails. In a
-`Callable | None` or callable-Protocol `| None` field it is dumped as
-`Unable to serialize instance None`. `int | None` and `str | None` are fine.
-
-**Why:**
-
-1. With the default settings `None` means "not given", so it is never
-   serialized: it is simply written as `null`.
-2. With `unset_sentinel=True`, `None` is a real value, so the dump serializes it
-   like any other value.
-3. To serialize a union value, jsonargparse tries the members in order and
-   keeps the first that doesn't raise.
-4. The `Path`, `os.PathLike` and `timedelta` serializers are plain `str`, and
-   the Callable one returns an error text instead of raising (since #966,
-   4.52). So they all accept `None`, and the `None` member is never tried.
-
-**Example:**
-
-```python
-set_parsing_settings(unset_sentinel=True)
-
-@dataclass
-class Config:
-    path: str | Path | None = None
-    interval: timedelta | None = None
-    fn: Callable[[int], Head] | None = None
-
-p.add_class_arguments(Config, "x")
-dumped = p.dump(p.parse_args([]))
-# x:
-#   path: None
-#   interval: None
-#   fn: Unable to serialize instance None
-p.parse_string(dumped)   # fails on interval; path would come back as 'None'
-```
-
-**Impact on us:** it blocks adopting `unset_sentinel=True` ([J23](#j23)).
-LightningCLI is hit through `Trainer(max_time=..., val_check_interval=...)`,
-`ModelCheckpoint(dirpath=..., train_time_interval=...)` and `ckpt_path`: a
-saved `config.yaml` can't be re-run (`Timer(duration='None') is not a valid
-duration`). Found independently in four projects; in one it broke 15 tests
-through a callable-Protocol `| None = None` field. Most test suites don't notice,
-since the bug only shows when a saved config is loaded again.
-
-**Status:** only with `unset_sentinel=True`. `Path`, `os.PathLike`,
-`timedelta`: 4.51 ❌ 4.53 ❌ v5 ❌. Callable and callable Protocol: 4.51 ✅
-4.52 ❌ 4.53 ❌ v5 ❌ (main 670f094 too).
-
-**Workaround:** none short of leaving `unset_sentinel` off.
-
-**Cause:** `sort_subtypes_for_union` (`_typehints.py`) orders the members for
-the value being dumped, but never puts `NoneType` first for `None`. Related:
-[J37](#j37) (a registered serializer applied to values not of its type) is the
-same pattern with a non-`None` value.
-
-**Fix:** in `sort_subtypes_for_union`, when the value is `None`, try `NoneType`
-first (two lines, on the fix branch with a test). The repro, the `None` part of
-[J13](#j13) (`--p=null` for `os.PathLike | None`) and the project cases all
-pass, and so does jsonargparse's own suite (2990 passed after the rebase on main 2656bf3). It
-replaces the narrower fix in the Callable branch tried first.
 
 #### <a id="j14"></a>J14 A `str` value that names an existing file is replaced by the file's contents
 🟠 **S2** · small · likely-bug · incident in 1 of 6 · [`J14_str_value_read_as_config_file.py`](repros/J14_str_value_read_as_config_file.py)
@@ -789,40 +735,6 @@ only through `.py` files.
 **Fix:** reset the cached resolver when the setting changes (in
 `set_parsing_settings`).
 
-#### <a id="j24"></a>J24 A class default for a Protocol field is saved as a bare import path, without its arguments
-🟠 **S2** · small · likely-bug · hit in 1 of 6 · [`J24_protocol_class_default_dump.py`](repros/J24_protocol_class_default_dump.py)
-
-> [!NOTE]
-> **🔧 Fix branch**: `fix-protocol-class-default-dump`, opened as [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045) (text in `prs/`), on main 2656bf3.
-
-**In short:** take `discrete: Factory = Decoder`, where `Factory` is a
-`__call__` Protocol. When this default sits inside a dataclass default
-(`sel: Choice = Choice()`) or in a union with a dataclass
-(`head: Factory | Choice = Decoder`), the first dump writes
-`discrete: __main__.Decoder`. Reloading and dumping again writes `class_path`
-plus `init_args` (`width: 4`). So the saved config leaves out the
-hyperparameters, and a later change of the code default silently changes what
-an old config means.
-
-A plain `x: Factory = Decoder` field is saved correctly on the first dump, and
-so is a plain `Callable[..., Decoder]` field. A `Callable[..., Decoder]` field
-inside a dataclass default is affected too when subclasses are enabled for
-dataclasses (checked on main 2656bf3, 2026-11-27). Values that are overridden
-are saved in full; only untouched defaults are affected.
-
-**Impact on us:** affects the saved config of every training run in one
-project.
-
-**Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
-
-**Workaround:** save the code version with each config, and reload a config
-only with that version. A changed default then can't change what an old config
-gives. The affected project already records the commit, branch and dirty state
-with each run, so this needs no new code there.
-
-**Fix:** save class defaults of Protocol fields as `class_path`/`init_args`
-when the default comes from an enclosing default instance or a union.
-
 #### <a id="j27"></a>J27 One unevaluable annotation leaves every field of the class unvalidated
 🟠 **S2** · small · likely-bug · hit in 2 of 6 · [`J27_quoted_forward_ref_in_union.py`](repros/J27_quoted_forward_ref_in_union.py)
 
@@ -929,6 +841,12 @@ parse as JSON"). One project uses a wrapper type instead.
 
 #### <a id="j37"></a>J37 Three-state sentinels don't round-trip
 🟡 **S3** (S1-grade silent data loss if used) · small–medium · likely-bug · hit in 1 of 6 · [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py)
+
+> [!NOTE]
+> **🟢 Partly fixed upstream**: since [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044), merged 2026-12-03, a registered
+> serializer is applied only to values of its type, so `--x=false` is saved as
+> `false` in either union order. The `Unset` default that doesn't reload on v5
+> is still open.
 
 **In short:** a sentinel type registered with a serializer can make other values
 in a union be saved as the sentinel. Given `register_type(InheritType, serializer=lambda v:
@@ -1121,26 +1039,6 @@ Dotted overrides work.
 
 **Suggestion:** keep the file-path form for dataclass groups under the mode (or explain
 why it fails); list nested fields in `--help`.
-
-#### <a id="j30"></a>J30 `class_path` specs in `Any` fields are turned into filled-in Namespaces
-🟡 **S3** · small · debatable · hit in 3 of 6 · [`J30_any_spec_namespace.py`](repros/J30_any_spec_namespace.py)
-
-**In short:** with instantiation off (`instantiate_subclass_spec_in_any=False`
-on 4.x, the default on v5), a `class_path` spec inside `Any`, `object`,
-`dict[str, Any]` or `dict[str, object]` is not built, but it isn't left as given
-either: it becomes a Namespace with every default filled in (9 dump lines
-instead of 5 in the repro), and the caller's dict is changed in place
-([J43](#j43)). `dict`, `dict | None` and `Optional[dict]` pass values through
-unchanged. On v5, untyped parameters of third-party classes get the Namespace
-too, so sklearn meta-estimators fail with `'Namespace' object has no attribute
-'__sklearn_tags__'`, far from the cause.
-
-**Impact on us:** a rule to use bare `dict` for payloads.
-
-**Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
-
-**Suggestion:** treat `Any` values as data unless instantiation is on; on v5, warn
-when a spec is passed to an untyped parameter.
 
 #### <a id="j22"></a>J22 `dump()` drops explicit `null`s
 🟡 **S3** (down-ranked: clean workaround) · small · debatable · hit in 2 of 6 · [`J22_dump_drops_null.py`](repros/J22_dump_drops_null.py)
@@ -1413,6 +1311,11 @@ and scripts that pop keys.
 #### <a id="j23"></a>J23 v5: a required `X | None` can't be given `null` unless `unset_sentinel=True`
 🟠 **S2** · n/a (on our side) · intended · hit in 2 of 6 · [`J23_required_optional_null.py`](repros/J23_required_optional_null.py)
 
+> [!NOTE]
+> **🟢 Now documented**: the migration guide's "become required" entry says to use
+> `unset_sentinel=True` to accept `null`, and to set it only after moving to v5
+> ([#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) on v4, [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047) on main).
+
 **In short:** on v5, a parameter typed `X | None` with no default is required.
 With the default settings it then can't be given `null`: an explicit `None`
 counts as "not given", so it fails with "the following arguments are required".
@@ -1493,7 +1396,10 @@ the v4 deprecation message could say that such fields can't take `null` unless
 All private imports we use (`_common` selectors, `_optionals` docstring options,
 `_parameter_resolvers`, `_namespace.expand_dict`) still resolve on 5.0.0rc2.
 
-**Guide gaps:** listed in [v5 feedback](#v5-feedback) item 4.
+**Guide gaps:** listed in [v5 feedback](#v5-feedback) item 4; [#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) and
+[#1047](https://github.com/mauvilsa/jsonargparse/pull/1047) filled most of them. Still missing: the `**kwargs` that `instantiate`
+overrides must forward, and a pointer to the guide when a removed method is
+called.
 
 #### <a id="j49"></a>J49 v5 dumps `init_args: {args: []}` for `nn.Module` subclasses
 ⚪ **S4** · trivial · likely-bug · [`J49_varargs_dump_nn_module.py`](repros/J49_varargs_dump_nn_module.py)
@@ -1554,6 +1460,9 @@ Merged upstream. *Released* says whether a release has the fix yet.
 
 | ID | Issue | Sev | Fixed by | Released | What it unlocks, or what is left |
 |---|---|---|---|---|---|
+| [J24](#j24) | A class default of a callable type, in a union or a dataclass default, is saved without its `init_args` | 🟠 S2 | our #1045 (main), test fixed by the maintainer; merged 2026-12-04 | No: after 5.0.0rc2; no 4.x backport | Saved configs record the default's hyperparameters, so they no longer depend on the code's defaults at reload |
+| [J59](#j59) | With `unset_sentinel=True`, `None` in some unions is dumped as text | 🟠 S2 | our #1044 (main), reworked by the maintainer; merged 2026-12-03 | No: after 5.0.0rc2; no 4.x backport | Saved configs with `None` paths, durations and callables reload. Also fixed: part of [J37](#j37), the `null` part of [J13](#j13) |
+| [J30](#j30) | `class_path` specs in `Any` fields are turned into filled-in Namespaces | 🟡 S3 | #1046 (v4 branch), #1047 (main), by the maintainer; merged 2026-12-02 | No: 4.54 and 5.0 not out | Payloads in `Any` reach the code as written. The "bare `dict`" rule can go |
 | [J21](#j21) | Changing `class_path` keeps the old class's `init_args`, including defaults | 🟠 S2 | #1038 (main), #1037 (v4 branch), by the maintainer; merged 2026-11-25 | No: after 5.0.0rc2; 4.54 not out | Switching a class (Adam to AdamW) gets the new class's own defaults. On v5, overlays that switch `class_path` and relied on values carrying over need `prior_init_args: keep` |
 | [J01](#j01) (Protocol case) | A callable Protocol whose `__call__` returns a class rejects a class whose instances implement it | 🔴 S1 | our #1043 (main); merged 2026-11-27 | No: after 5.0.0rc2; no 4.x backport | Loss classes for such Protocols parse again on v5. Left: the `Callable[..., Class]` case, so J01 is still listed as open |
 | [J08](#j08) | Nested `class_path` parse time grows exponentially with depth | 🟠 S2 | our #1036 (main); merged 2026-11-23 | No: after 5.0.0rc2; no 4.x backport | Real configs parse in 3.8 s, not 35 s; a parked ~180-line cache can go |
@@ -1561,9 +1470,147 @@ Merged upstream. *Released* says whether a release has the fix yet.
 | [J29](#j29) | Quadratic list parsing | 🟡 S3 | #975 (v5) | In 5.0.0rc2 | Large lists in typed fields; a backport is low value for us now (the workaround is in place) |
 | [J03](#j03) | The #968 union-default leak, which our 4.51.0 pins keep | 🔴 S1 | #968 | 4.52.0 | Fixed upstream; what is left is ours: move off 4.51 once [J01](#j01)'s fix is released (main only, so v5) ([J18](#j18), [J07](#j07) also hold pins) |
 
-Partly fixed, so still listed as open: [J01](#j01) (the `Callable[..., Class]` case), [J30](#j30) (#969 turns instantiation in `Any`
-off by default in v5, but specs are still converted and filled) and [J12](#j12) (v5
-messages are better, but still bury the cause).
+Partly fixed, so still listed as open: [J01](#j01) (the `Callable[..., Class]` case),
+[J13](#j13) (`null` fixed by #1044; other values are still coerced to strings),
+[J37](#j37) (the serializer part fixed by #1044; the `Unset` reload is open) and
+[J12](#j12) (v5 messages are better, but still bury the cause).
+
+#### <a id="j24"></a>🟢 J24 A class default for a Protocol field is saved as a bare import path, without its arguments
+🟠 **S2** · done on main (#1045, v5 only) · likely-bug · hit in 1 of 6 · [`J24_protocol_class_default_dump.py`](repros/J24_protocol_class_default_dump.py)
+
+> [!TIP]
+> **🟢 Fixed upstream by our [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045)** (merged 2026-12-04 into main, after
+> 5.0.0rc2; not yet released). Until a release has it, the workaround below
+> still applies.
+
+**In short:** take `discrete: Factory = Decoder`, where `Factory` is a
+`__call__` Protocol. When this default sits inside a dataclass default
+(`sel: Choice = Choice()`) or in a union with a dataclass
+(`head: Factory | Choice = Decoder`), the first dump writes
+`discrete: __main__.Decoder`. Reloading and dumping again writes `class_path`
+plus `init_args` (`width: 4`). So the saved config leaves out the
+hyperparameters, and a later change of the code default silently changes what
+an old config means.
+
+A plain `x: Factory = Decoder` field is saved correctly on the first dump, and
+so is a plain `Callable[..., Decoder]` field. A `Callable[..., Decoder]` field
+inside a dataclass default is affected too when subclasses are enabled for
+dataclasses (checked on main 2656bf3, 2026-11-27). Values that are overridden
+are saved in full; only untouched defaults are affected.
+
+**Impact on us:** affects the saved config of every training run in one
+project.
+
+**Status:** 4.51 ❌ 4.53 ❌ v5 ❌. Fixed on main by #1045 (2026-12-04).
+
+**Workaround:** save the code version with each config, and reload a config
+only with that version. A changed default then can't change what an old config
+gives. The affected project already records the commit, branch and dirty state
+with each run, so this needs no new code there.
+
+**Fix:** save class defaults of Protocol fields as `class_path`/`init_args`
+when the default comes from an enclosing default instance or a union.
+
+#### <a id="j59"></a>🟢 J59 With `unset_sentinel=True`, a `None` is dumped as text when another union member serializes it
+🟠 **S2** · done on main (#1044, v5 only) · likely-bug · hit in 4 of 6 · [`J59_unset_sentinel_none_dumped_as_text.py`](repros/J59_unset_sentinel_none_dumped_as_text.py)
+
+> [!TIP]
+> **🟢 Fixed upstream by our [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044)**, finished by the maintainer (merged
+> 2026-12-03 into main, after 5.0.0rc2; not yet released). Instead of trying
+> `NoneType` first, the merged fix makes the subtypes that wrongly accepted
+> `None` reject it, and applies a registered serializer only to values of its
+> type. That also fixed part of [J37](#j37) and the `null` part of [J13](#j13).
+
+**In short:** with `set_parsing_settings(unset_sentinel=True)`, a `None` in a
+field typed `Path | None`, `os.PathLike | None` or `timedelta | None` is dumped
+as the bare text `None`, which reloads as the string `'None'` or fails. In a
+`Callable | None` or callable-Protocol `| None` field it is dumped as
+`Unable to serialize instance None`. `int | None` and `str | None` are fine.
+
+**Why:**
+
+1. With the default settings `None` means "not given", so it is never
+   serialized: it is simply written as `null`.
+2. With `unset_sentinel=True`, `None` is a real value, so the dump serializes it
+   like any other value.
+3. To serialize a union value, jsonargparse tries the members in order and
+   keeps the first that doesn't raise.
+4. The `Path`, `os.PathLike` and `timedelta` serializers are plain `str`, and
+   the Callable one returns an error text instead of raising (since #966,
+   4.52). So they all accept `None`, and the `None` member is never tried.
+
+**Example:**
+
+```python
+set_parsing_settings(unset_sentinel=True)
+
+@dataclass
+class Config:
+    path: str | Path | None = None
+    interval: timedelta | None = None
+    fn: Callable[[int], Head] | None = None
+
+p.add_class_arguments(Config, "x")
+dumped = p.dump(p.parse_args([]))
+# x:
+#   path: None
+#   interval: None
+#   fn: Unable to serialize instance None
+p.parse_string(dumped)   # fails on interval; path would come back as 'None'
+```
+
+**Impact on us:** it blocks adopting `unset_sentinel=True` ([J23](#j23)).
+LightningCLI is hit through `Trainer(max_time=..., val_check_interval=...)`,
+`ModelCheckpoint(dirpath=..., train_time_interval=...)` and `ckpt_path`: a
+saved `config.yaml` can't be re-run (`Timer(duration='None') is not a valid
+duration`). Found independently in four projects; in one it broke 15 tests
+through a callable-Protocol `| None = None` field. Most test suites don't notice,
+since the bug only shows when a saved config is loaded again.
+
+**Status:** only with `unset_sentinel=True`. `Path`, `os.PathLike`,
+`timedelta`: 4.51 ❌ 4.53 ❌ v5 ❌. Callable and callable Protocol: 4.51 ✅
+4.52 ❌ 4.53 ❌ v5 ❌ (main 670f094 too). Fixed on main by #1044 (2026-12-03).
+
+**Workaround:** none short of leaving `unset_sentinel` off.
+
+**Cause:** `sort_subtypes_for_union` (`_typehints.py`) orders the members for
+the value being dumped, but never puts `NoneType` first for `None`. Related:
+[J37](#j37) (a registered serializer applied to values not of its type) is the
+same pattern with a non-`None` value.
+
+**Fix:** in `sort_subtypes_for_union`, when the value is `None`, try `NoneType`
+first (two lines, on the fix branch with a test). The repro, the `None` part of
+[J13](#j13) (`--p=null` for `os.PathLike | None`) and the project cases all
+pass, and so does jsonargparse's own suite (2990 passed after the rebase on main 2656bf3). It
+replaces the narrower fix in the Callable branch tried first.
+
+#### <a id="j30"></a>🟢 J30 `class_path` specs in `Any` fields are turned into filled-in Namespaces
+🟡 **S3** · done (main, v4 branch; unreleased) · debatable · hit in 3 of 6 · [`J30_any_spec_namespace.py`](repros/J30_any_spec_namespace.py)
+
+> [!TIP]
+> **🟢 Fixed upstream by the maintainer**: [#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) (v4 branch, for 4.54) and
+> [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047) (main), merged 2026-12-02, after reading this entry. With
+> `instantiate_subclass_spec_in_any=False` (the v5 default), a spec given for
+> `Any`, `object` or an `Unvalidated` type is kept exactly as the given dict,
+> and its `class_path` isn't imported unless `validate_subclass_spec_in_any=True`.
+> An untyped sklearn parameter now gets that dict, not a Namespace.
+
+**In short:** with instantiation off (`instantiate_subclass_spec_in_any=False`
+on 4.x, the default on v5), a `class_path` spec inside `Any`, `object`,
+`dict[str, Any]` or `dict[str, object]` is not built, but it isn't left as given
+either: it becomes a Namespace with every default filled in (9 dump lines
+instead of 5 in the repro), and the caller's dict is changed in place
+([J43](#j43)). `dict`, `dict | None` and `Optional[dict]` pass values through
+unchanged. On v5, untyped parameters of third-party classes get the Namespace
+too, so sklearn meta-estimators fail with `'Namespace' object has no attribute
+'__sklearn_tags__'`, far from the cause.
+
+**Impact on us:** a rule to use bare `dict` for payloads.
+
+**Status:** 4.51 ❌ 4.53 ❌ v5 ❌. Fixed on main and the v4 branch (2026-12-02).
+
+**Suggestion:** treat `Any` values as data unless instantiation is on; on v5, warn
+when a spec is passed to an untyped parameter.
 
 #### <a id="j21"></a>🟢 J21 Changing `class_path` keeps the old class's `init_args`
 🟠 **S2** · done (main, v4 branch; unreleased) · intended · hit in 3 of 6 · [`J21_class_path_switch_keeps_init_args.py`](repros/J21_class_path_switch_keeps_init_args.py)

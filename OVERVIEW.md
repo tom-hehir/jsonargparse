@@ -10,11 +10,14 @@ The [README](README.md) has the tables with line counts and links, and
 
 Not included:
 
-- J59 and J24, opened upstream as
-  [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) and
-  [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045). Until J24 is
-  merged, its workaround is to reload a config only with the code version that
-  saved it;
+- J59 and J24, fixed upstream by [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044) and
+  [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045), not yet released. Until a release has
+  J24's fix, its workaround is to reload a config only with the code version
+  that saved it;
+- J30, fixed upstream by [#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) and
+  [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047);
+- J37's main part, fixed by #1044; what is left (a `Unset` default doesn't
+  reload on v5) is minor;
 - J01's Protocol case, fixed upstream by
   [#1043](https://github.com/mauvilsa/jsonargparse/pull/1043);
 - J07, which needs a change in Lightning (a PR is open there);
@@ -175,7 +178,7 @@ Not included:
 - **What goes wrong:** `--p=7` gives `'7'`.
 - **Impact:**
   - The harmful case was `null` becoming `'None'`: a run was staged into
-    `./None`. #1044 fixes that case.
+    `./None`. #1044, now merged, fixed that case.
   - No impact seen from what remains.
 - **Note:** the draft leaves open whether non-strings should be rejected, which
   would break numeric folder names like `path: 2024`.
@@ -261,15 +264,6 @@ Not included:
   The fix only changes the message.
 
 ## Bugs without a fix branch
-
-#### J37: a registered serializer is applied to other values in a union
-
-**S3** · 1 of 6 · [inventory](inventory.md#j37)
-
-- **What goes wrong:** with `x: InheritType | bool`, `--x=false` is saved as
-  the sentinel. This is silent if hit.
-- **Impact:** the projects avoid `register_type` because of it.
-- **Note:** #1044 mentions it as a related problem.
 
 #### J18: the stubs setting is read only once
 
@@ -363,15 +357,6 @@ Not included:
   worker counts.
 - **Workaround:** on v5, `__include__` merges correctly.
 
-#### J30: `class_path` specs in `Any` fields are turned into Namespaces
-
-**S3** · 3 of 6 · [inventory](inventory.md#j30)
-
-- **What goes wrong:**
-  - The spec is filled with every default, instead of being left as given.
-  - On v5, this makes sklearn meta-estimators fail far from the cause.
-- **Workaround:** a rule to use bare `dict` for these values.
-
 ## Missing features
 
 #### J20: no way to validate a `class_path` now and build it later
@@ -394,8 +379,8 @@ These are minor, have a clean workaround, or are covered elsewhere:
   loader works fine;
 - [J01](inventory.md#j01)'s `Callable[..., Class]` case: its fix is held back,
   since #959 restricted it on purpose;
-- [J23](inventory.md#j23), which is intended, and raised on the v5 thread
-  ([#999](https://github.com/mauvilsa/jsonargparse/issues/999));
+- [J23](inventory.md#j23), which is intended, and now explained in the
+  migration guide;
 - J33–J36, [J42](inventory.md#j42), [J45](inventory.md#j45),
   [J49](inventory.md#j49);
 - the S4 items.

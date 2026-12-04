@@ -1,6 +1,6 @@
 # Fix class default of a callable type dumped without its init_args in a union or dataclass default
 
-Branch: `fix-protocol-class-default-dump` (one commit, on main 2656bf3). Opened as [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045) on 2026-11-29.
+Branch: `fix-protocol-class-default-dump` (one commit, on main 2656bf3). Opened as [#1045](https://github.com/mauvilsa/jsonargparse/pull/1045) on 2026-11-29, and merged on 2026-12-04 after the maintainer fixed the test.
 
 ---
 
