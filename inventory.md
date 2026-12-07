@@ -8,7 +8,8 @@ has the detail.
 - **Versions checked**: 4.51.0, 4.53.0 (latest v4), and 5.0.0rc2 plus main at
   29d6f00 ("v5" below); some boundaries also on 4.49, 4.50 and 4.52. Entries
   that changed on main since were re-checked on 3b30c14.
-- **Dates**: surveyed 2026-11-24; updated 2026-11-26.
+- **Dates**: surveyed 2026-11-24; updated 2026-11-26; breaking-change review
+  2026-12-04.
 - **Method**: we went through the projects' code, history and notes for
   workarounds, version pins and incidents, re-checked each candidate with a
   standalone script on each version ([repros/](repros/)), and ran the projects'
@@ -24,7 +25,7 @@ has the detail.
 ## Contents
 
 - [How to read an entry](#how-to-read-this)
-- [Open issues](#open-issues): [design requests](#design-requests) · [v5 feedback](#v5-feedback) · [all open issues](#overview)
+- [Open issues](#open-issues): [design requests](#design-requests) · [v5 feedback](#v5-feedback) · [breaking changes for 5.0.0](#breaking-review) · [all open issues](#overview)
 - [Detailed entries](#open-details): [bugs](#kind-bugs) · [intended but awkward](#kind-intended-or-documented-behaviour-that-is-awkward) · [missing features](#kind-missing-features) · [regressions and pins](#kind-regressions-and-pins) · [LightningCLI](#kind-lightningcli-interplay) · [v5 migration](#kind-v5-migration) · [warning noise](#kind-warning-noise)
 - [🟢 Fixed upstream](#resolved)
 - [Checked, not an issue](#not-an-issue)
@@ -139,7 +140,8 @@ With `unset_sentinel=True` on, [J59](#j59) also broke saved configs, until [#104
 7. **Smaller v5 changes**: `init_args: {args: []}` is dumped for every
    `nn.Module` subclass without its own `__init__` ([J49](#j49), cosmetic); a
    `jsonargparse.Unset` default no longer reloads (import-path denylist,
-   [J37](#j37)).
+   [J37](#j37)). Both raised in #999 as fixes to make before the release (see
+   [below](#breaking-review)).
 8. 🟢 **What v5 fixed for us** (see [Fixed upstream](#resolved)):
    - `None` dumped as text with `unset_sentinel=True` ([J59](#j59), our [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044),
      finished by the maintainer), which also fixed the registered-serializer
@@ -157,6 +159,41 @@ With `unset_sentinel=True` on, [J59](#j59) also broke saved configs, until [#104
      ([J25](#j25));
    - `Source: config file:line` and "Known subclasses" in error messages
      ([J12](#j12)).
+
+<a id="breaking-review"></a>
+
+### Which items need a breaking change for 5.0.0
+
+In #999 the maintainer asked which items need a breaking change before 5.0.0:
+a change to behaviour that is documented or locked by a test. Anything else can
+come later as a bug fix or a feature. Reviewed on 2026-12-04 against `main`
+(83a2be6) and `v4` (4fe8ca7), together with how the projects use each
+behaviour; the result was [posted in #999](https://github.com/mauvilsa/jsonargparse/issues/999#issuecomment-7491312863) on 2026-12-07.
+
+**None of the items needs a breaking change.** Where a fix would change
+documented or tested behaviour, there is a route that doesn't:
+
+| Item | What locks the current behaviour | Route without a breaking change |
+|---|---|---|
+| [J06](#j06) | Replacing a dict is documented ("replaces the previous value completely") and tested (`test_include_in_dict_value_replaces_as_a_whole`, `test_chain_map`). The projects rely on it: overlays drop entries by leaving them out or with `key: {}` | `+` for dicts, as for lists (the maintainer's suggestion). `--d+=` and a `d+:` key both fail today, so it only adds syntax |
+| [J05](#j05) | `test_subclass_signature_instance_default` | Act only on a partial override: recover the arguments, or raise suggesting `lazy_instance` |
+| [J51](#j51) | Documented return type; the library's own code relies on it | An opt-in |
+| [J50](#j50), [J52](#j52), [J56](#j56), [J58](#j58), [J18](#j18)'s rejection (#959), [J11](#j11)'s dump shape | Tested or documented defaults | None needed; opt-ins if a case comes up |
+
+Raised in #999 to settle before the release:
+
+- **[J22](#j22):** the `dump` docstring says `skip_unset` excludes entries whose
+  value is `None`, while `DOCUMENTATION.rst` says it skips entries that weren't
+  given a value. Changing it after 5.0.0 would be breaking.
+- **[J37](#j37):** a v5 regression; the `Unset` dump that 4.x reloads is refused
+  by v5's import-path denylist.
+- **[J49](#j49):** a v5 output change from #986; it reloads fine, so fixing it
+  before the release only avoids churn in saved configs.
+
+The rest are bug fixes or features: nothing documents or tests the current
+behaviour of [J04](#j04), [J09](#j09), [J10](#j10), [J13](#j13), [J14](#j14),
+[J25](#j25), [J27](#j27), [J43](#j43) or [J01](#j01)'s `Callable` case. A J14 fix
+has to keep loading lists and classes from a path working.
 
 [↑ Contents](#contents)
 
@@ -966,6 +1003,16 @@ lines (prototyped: `val = {**prev_val, **val}`). Against it: it breaks 5 tests
 that pin the replace behaviour, and needs a delete marker, since `{}` would no
 longer clear an entry.
 
+**Upstream direction:** the maintainer suggested `+` for dicts, as for lists
+([#999](https://github.com/mauvilsa/jsonargparse/issues/999)), which fits:
+`d+:` would change the entries it names and keep the rest, while a plain `d:`
+still replaces the whole dict, so overlays that drop entries keep working.
+`--d+=` and `d+:` fail today, so nothing changes for existing configs. An
+overlay that changes one entry and drops another would still restate the
+entries it keeps; a delete marker would cover that. Open detail: whether `d+:`
+also merges plain dicts nested inside the entries. Not a breaking change
+([review](#breaking-review)).
+
 #### <a id="j05"></a>J05 Overriding one field of a plain-class instance default discards its other values
 🔴 **S1** · small–medium · debatable · hit in 1 of 6 · [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py)
 
@@ -1050,6 +1097,11 @@ config already uses it. With `unset_sentinel=True` ([J23](#j23)) a plain
 `dump()` keeps the `null` too, since only `Unset` is then skipped.
 
 **Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
+
+**Docs:** the `dump` docstring says `skip_unset` excludes entries whose value
+is `None`, while `DOCUMENTATION.rst` says it skips entries that weren't given a
+value. Raised in #999 as a choice to make before 5.0.0, since changing it later
+would be breaking ([review](#breaking-review)).
 
 #### <a id="j38"></a>J38 A function as `class_path` is judged by its return annotation only
 🟡 **S3** · small · debatable · hit in 1 of 6 · [`J38_function_class_path_return.py`](repros/J38_function_class_path_return.py)

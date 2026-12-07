@@ -9,6 +9,10 @@ the workaround in use, start with [`OVERVIEW.md`](OVERVIEW.md). The tables below
 list the items with a fix branch (higher priority first), then the other open
 items, then what has been fixed upstream.
 
+Which items need a breaking change for 5.0.0 (none, as reviewed for
+[#999](https://github.com/mauvilsa/jsonargparse/issues/999)) is in
+[`inventory.md`](inventory.md#breaking-review).
+
 Every issue ID links to a longer description in [`inventory.md`](inventory.md),
 with a standalone script in [`repros/`](repros/). Each fix branch is cut from
 `main` (3b30c14; J16 + J39 from 2656bf3); its new tests fail without the fix, the full test suite passes

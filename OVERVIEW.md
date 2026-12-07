@@ -321,8 +321,12 @@ Not included:
   - a 40-way launcher switch;
   - workers crashing with `KeyError` after a successful parse.
 - **Workaround:** restate every key in each overlay, or generate dotted flags.
-- **Note:** better merging of configs would be very useful, but it is likely a
-  fair amount of work, and it changes intended behaviour.
+- **Upstream direction:** the maintainer suggested `+` for dicts, as for lists
+  ([#999](https://github.com/mauvilsa/jsonargparse/issues/999)). `d+:` would
+  change the entries it names and keep the rest, while a plain `d:` still
+  replaces the dict, so the overlays that drop entries keep working. It isn't a
+  breaking change, since `d+:` fails today. Lists already work this way across
+  config files: `xs+: [2, 3]` in a later config appends to the earlier list.
 
 #### J05: overriding one field of a plain-class default loses its other values
 
