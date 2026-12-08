@@ -134,9 +134,11 @@ Not included:
 - **Workaround:** type the field as plain `Model`, which drops the type
   parameter, or use marker ABCs.
 
+### Lower priority
+
 #### J26: a tagged union with an instance default rejects another member
 
-**S2** · 1 of 6, possibly 2 · broken since 4.50 · [inventory](inventory.md#j26) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-tagged-union-instance-default) · [draft](prs/fix-tagged-union-instance-default.md)
+**S2** · 1 of 6 earlier, none now · broken since 4.50 · [inventory](inventory.md#j26) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-tagged-union-instance-default) · [draft](prs/fix-tagged-union-instance-default.md)
 
 - **What goes wrong:** a common way to say "this setting is one of several
   shapes" is a union of dataclasses, each marked by a `type` field:
@@ -165,13 +167,13 @@ Not included:
 - **Fix:** if no member accepts the value as an edit of the default, try again
   without the default, so each member is checked on its own. Values that
   already parse are unaffected.
-- **Impact:** one project carried a `<4.50` version cap because of it.
+- **Impact:** none now. One project's tagged unions broke under 4.50; it
+  briefly capped `<4.50` on a branch, then moved all its config unions to
+  `class_path` with subclass mode, so it no longer uses the pattern.
 - **Workaround:** give the value with dotted flags (`--u.type=b`), or drop the
   default.
 - **Note:** with the fix, switching to another member drops the old member's
   values, matching #1038. The draft asks the maintainer to confirm this.
-
-### Lower priority
 
 #### J13: `os.PathLike` turns any value into a string
 

@@ -1250,7 +1250,7 @@ seed is set "in both stages".
 ### Regressions and pins
 
 #### <a id="j26"></a>J26 Tagged union with an instance default rejects another member
-🟠 **S2** · small · likely-bug · hit in 1 of 6, possibly 2 · [`J26_tagged_union_instance_default.py`](repros/J26_tagged_union_instance_default.py)
+🟠 **S2** · small · likely-bug · hit in 1 of 6 earlier, none now · [`J26_tagged_union_instance_default.py`](repros/J26_tagged_union_instance_default.py)
 
 > [!NOTE]
 > **🔧 Fix branch**: `fix-tagged-union-instance-default` (draft PR in `prs/`), reworked after #1038: switching to another member now discards the old member's values, as #1038 does for `class_path`.
@@ -1278,7 +1278,11 @@ p.parse_args(['--u={"type": "b", "x": 3}'])
 The value is rejected. It is accepted without `default=A()`, and with dotted
 flags (`--u.type=b`).
 
-**Impact on us:** one project had an earlier `<4.50` cap.
+**Impact on us:** one project's tagged unions broke under 4.50, and a `<4.50`
+cap was added on a branch. Days later the project switched all its config unions
+to `class_path` with subclass mode and dropped the `type` fields, so it no
+longer uses the pattern; the cap never reached its main branch. No project uses
+tagged unions with an instance default now.
 
 **Status:** 4.51 ❌ 4.53 ❌ v5 ❌. Broken since 4.50 (#921).
 
