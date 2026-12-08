@@ -81,40 +81,6 @@ Not included:
   arguments still can't be known, fail with a clear error instead of silently
   losing values. Not a breaking change.
 
-#### J14: a string that names a file is replaced by the file's contents
-
-**S2** · 1 incident; the workaround is in 4 of 6 · [inventory](inventory.md#j14) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-str-value-read-as-config) · [issue draft](issues/str-value-read-as-config.md)
-
-- **What goes wrong:**
-  - With `sub_configs=True`, which LightningCLI sets, a `str` value that names
-    an existing file silently becomes that file's text.
-  - Large files are read several times.
-- **Impact:** a predict run hung reading a multi-GB HDF5 file.
-- **Workaround:**
-  - Type every path field `os.PathLike | str`. 4 projects follow this
-    convention, in 28 files.
-  - It works, but every path field has to follow it.
-- **Note:** drafted as an issue with a prototype fix, since the right fix is a
-  design choice.
-
-#### J04 + J44: a whole class silently loses validation
-
-**S1** · 1 of 6 · [J04](inventory.md#j04) · [J44](inventory.md#j44) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-inherited-annotation-namespace) · [draft](prs/fix-inherited-annotation-namespace.md)
-
-- **What goes wrong:**
-  - With `from __future__ import annotations`, if a dataclass's second base
-    comes from another module, jsonargparse can stop validating every field of
-    the class. For example, `batch_size: "sixteen"` is accepted with no warning.
-  - J44 is the same lookup going wrong the other way: a field can resolve to a
-    different class with the same name.
-- **Impact:**
-  - The 5 stage config classes in one project, used by every pipeline run, are
-    not validated, although that project's docs say they are.
-  - A scan of 4 projects found no other affected classes.
-  - J44 led to an import alias and a "don't reuse class names" rule.
-- **Workaround:** put the other base first, or import the missing names in the
-  subclass's module. Both are easy, but nothing shows that they are needed.
-
 #### J15: a subclass's own arguments are rejected under `Model[int]`
 
 **S2** · 2 of 6 · [inventory](inventory.md#j15) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-subscripted-generic-init-args) · [draft](prs/fix-subscripted-generic-init-args.md)
@@ -153,7 +119,41 @@ Not included:
 - **Workaround:** type the field as plain `Model`, which drops the type
   parameter, or use marker ABCs.
 
+#### J14: a string that names a file is replaced by the file's contents
+
+**S2** · 1 incident; the workaround is in 4 of 6 · [inventory](inventory.md#j14) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-str-value-read-as-config) · [issue draft](issues/str-value-read-as-config.md)
+
+- **What goes wrong:**
+  - With `sub_configs=True`, which LightningCLI sets, a `str` value that names
+    an existing file silently becomes that file's text.
+  - Large files are read several times.
+- **Impact:** a predict run hung reading a multi-GB HDF5 file.
+- **Workaround:**
+  - Type every path field `os.PathLike | str`. 4 projects follow this
+    convention, in 28 files.
+  - It works, but every path field has to follow it.
+- **Note:** drafted as an issue with a prototype fix, since the right fix is a
+  design choice.
+
 ### Lower priority
+
+#### J04 + J44: a whole class silently loses validation
+
+**S1** · 1 of 6 · [J04](inventory.md#j04) · [J44](inventory.md#j44) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-inherited-annotation-namespace) · [draft](prs/fix-inherited-annotation-namespace.md)
+
+- **What goes wrong:**
+  - With `from __future__ import annotations`, if a dataclass's second base
+    comes from another module, jsonargparse can stop validating every field of
+    the class. For example, `batch_size: "sixteen"` is accepted with no warning.
+  - J44 is the same lookup going wrong the other way: a field can resolve to a
+    different class with the same name.
+- **Impact:**
+  - The 5 stage config classes in one project, used by every pipeline run, are
+    not validated, although that project's docs say they are.
+  - A scan of 4 projects found no other affected classes.
+  - J44 led to an import alias and a "don't reuse class names" rule.
+- **Workaround:** put the other base first, or import the missing names in the
+  subclass's module. Both are easy, but nothing shows that they are needed.
 
 #### J26: a tagged union with an instance default rejects another member
 
