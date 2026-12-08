@@ -43,10 +43,6 @@ As of 2026-12-08.
 - [J06](inventory.md#j06): `+` for dicts, agreed with the maintainer in #999; not yet written.
 - [J26](inventory.md#j26): fix branch ready; no project is affected now.
 
-**Settled by moving to v5:**
-
-- [J01](inventory.md#j01), the Protocol case: fixed on `main` by #1043, so it comes with 5.0.0. A backport to `v4` is not sought; the projects keep their workarounds until they move to v5. The `Callable[..., Class]` case stays held back.
-
 **Waiting on others:**
 
 - [J22](inventory.md#j22) and [J49](inventory.md#j49): raised in #999 as points to settle before 5.0.0; no reply yet.
