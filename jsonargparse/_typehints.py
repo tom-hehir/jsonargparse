@@ -2033,6 +2033,14 @@ def adapt_typehints(
         if adapted is not not_a_subconfig_path:
             return adapted
 
+        if is_instance_or_supports_protocol(prev_val, typehint) and (
+            isinstance(val, NestedArg) or (isinstance(val, (dict, Namespace)) and "class_path" not in val)
+        ):
+            raise_unexpected_value(
+                f"Can't override parameters of the default {prev_val!r}, since its init_args are unknown. Give "
+                "a class_path with all its init_args, or a default with known init_args, e.g. using lazy_instance."
+            )
+
         prev_implicit_defaults = False
         if prev_val is unset_sentinel and not inspect.isabstract(typehint) and not is_protocol(typehint):
             with suppress(ValueError):

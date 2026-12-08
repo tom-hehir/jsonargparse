@@ -310,6 +310,11 @@ Fixed
 - Types from modules with non-ASCII names were shown in help with part of the
   module path, e.g. ``módulo.Genérico[int]`` instead of ``Genérico[int]``
   (`#1050 <https://github.com/mauvilsa/jsonargparse/pull/1050>`__).
+- Giving some parameters of a class instance default whose ``init_args`` are
+  unknown, e.g. ``--cal.firstweekday=2``, silently discarded the default's
+  other values and its class, building the type's class with its own defaults.
+  It now fails with an error suggesting ``lazy_instance`` (`#1053
+  <https://github.com/mauvilsa/jsonargparse/pull/1053>`__).
 
 Changed
 ^^^^^^^

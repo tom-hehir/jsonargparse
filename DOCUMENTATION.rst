@@ -2898,7 +2898,9 @@ of the instance. :meth:`instantiate <.ArgumentParser.instantiate>` creates a new
 instance, which avoids the mutability problem.
 
 When the :ref:`ast-resolver` does not support the case, or the source code is
-not available, the second approach is to instantiate the default with the
+not available, the default is kept as the instance. Its parameters are then
+unknown, so giving only some of them, e.g. ``--calendar.firstweekday=2``, fails.
+The second approach is to instantiate the default with the
 :func:`.lazy_instance` function:
 
 .. testcode:: instance_default

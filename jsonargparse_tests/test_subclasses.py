@@ -2374,6 +2374,15 @@ def test_subclass_signature_instance_default(parser):
     assert "Unable to serialize instance <calendar.Calendar " in dump
 
 
+def test_subclass_signature_instance_default_partial_override(parser):
+    with source_unavailable():
+        parser.add_class_arguments(InstanceDefault)
+    for args in (["--cal.firstweekday=3"], ['--cal={"firstweekday": 3}']):
+        with pytest.raises(ArgumentError) as ctx:
+            parser.parse_args(args)
+        ctx.match("Can't override parameters of the default <calendar.Calendar ")
+
+
 # protocol tests
 
 
