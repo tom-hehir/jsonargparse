@@ -35,8 +35,10 @@ from ._optionals import (
 from ._parameter_resolvers import (
     ParamData,
     get_accepted_kwargs,
+    get_dataclass_field_default_spec,
     get_parameter_origins,
     get_signature_parameters,
+    is_param_subclass_instance_default,
     remove_unresolved_kwargs,
 )
 from ._required import set_required
@@ -495,6 +497,10 @@ class SignatureArguments(LoggerProperty):
         if not is_required and name[0] == "_":
             self.logger.debug(skip_message + "Name starts with '_' and the parameter is not required.")
             return
+        if dataclasses.is_dataclass(param.parent) and (
+            is_factory_class(default) or is_param_subclass_instance_default(param)
+        ):
+            default = get_dataclass_field_default_spec(param.parent, name, annotation) or default
         if is_factory_class(default):
             default = param.parent.__dataclass_fields__[name].default_factory()
         if annotation == inspect_empty:

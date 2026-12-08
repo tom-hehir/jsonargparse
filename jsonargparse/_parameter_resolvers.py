@@ -194,6 +194,37 @@ def ast_get_name_and_attrs(node) -> list[str]:
     return names[::-1]
 
 
+def ast_get_object(node, module_globals: dict):
+    """The object that a name or dotted attribute node refers to, or None."""
+    names = ast_get_name_and_attrs(node)
+    obj = module_globals.get(names[0]) if names else None
+    for name in names[1:]:
+        obj = getattr(obj, name, None)
+    return obj
+
+
+def ast_get_call_class_type(node, module_globals: dict) -> type | None:
+    class_type = ast_get_object(getattr(node, "func", None), module_globals)
+    return class_type if inspect.isclass(class_type) else None
+
+
+def ast_get_call_constant_kwargs(node) -> dict | None:
+    """The keyword arguments of a call if all their values are constants, otherwise None."""
+    kwargs = {}
+    for kwarg in node.keywords:
+        if not (kwarg.arg and ast_is_constant(kwarg.value)):
+            return None
+        kwargs[kwarg.arg] = ast_get_constant_value(kwarg.value)
+    return kwargs
+
+
+def subclass_spec_from_call(class_type: type, init_args: dict) -> dict:
+    spec: dict = {"class_path": get_import_path(class_type)}
+    if init_args:
+        spec["init_args"] = init_args
+    return spec
+
+
 def ast_is_kwargs_pop_or_get(node, value_dump) -> bool:
     return (
         isinstance(node.func, ast.Attribute)
@@ -883,28 +914,20 @@ class ParametersVisitor(LoggerProperty, ast.NodeVisitor):
                     class_type and subclass_types and is_subclass_or_implements_protocol(class_type, subclass_types)
                 ):
                     continue
-                default: dict = {"class_path": get_import_path(class_type), "init_args": {}}
-                for kwarg in node.keywords:
-                    if kwarg.arg and ast_is_constant(kwarg.value):
-                        default["init_args"][kwarg.arg] = ast_get_constant_value(kwarg.value)
-                    else:
-                        default.clear()
-                        break
+                init_args = ast_get_call_constant_kwargs(node)
                 # the call must forward the lambda's positionals unchanged, as the resolved default does
                 call_positionals = [a.id if isinstance(a, ast.Name) else None for a in node.args]
-                if not default or call_positionals != lambda_positionals or len(call_positionals) > num_positionals:
+                if (
+                    init_args is None
+                    or call_positionals != lambda_positionals
+                    or len(call_positionals) > num_positionals
+                ):
                     self.log_debug(f"unsupported class instance default: {ast.unparse(default_node)}")
-                elif default:
-                    if not default["init_args"]:
-                        del default["init_args"]
-                    param.default = default
+                else:
+                    param.default = subclass_spec_from_call(class_type, init_args)
 
     def get_call_class_type(self, node) -> type | None:
-        names = ast_get_name_and_attrs(getattr(node, "func", None))
-        class_type = self.get_component_globals().get(names[0]) if names else None
-        for name in names[1:]:
-            class_type = getattr(class_type, name, None)
-        return class_type if inspect.isclass(class_type) else None
+        return ast_get_call_class_type(node, self.get_component_globals())
 
     def get_default_nodes(self, param_names: set):
         node = self.component_node.args
@@ -1110,6 +1133,68 @@ class ParametersVisitor(LoggerProperty, ast.NodeVisitor):
         add_stub_types(stubs, params, self.component)
         params = self.remove_ignore_parameters(params)
         return params
+
+
+def get_dataclass_field_default_call(dataclass_type, name: str) -> tuple[ast.Call | None, dict]:
+    """The call that gives a dataclass field's default in the source code, and the globals of its module."""
+    field = dataclass_type.__dataclass_fields__[name]
+    # the class that defines the field, since subclasses share the field object unless they redefine it
+    owner = next(
+        c for c in reversed(dataclass_type.__mro__) if getattr(c, "__dataclass_fields__", {}).get(name) is field
+    )
+    try:
+        class_node = ast.parse(textwrap.dedent(inspect.getsource(owner))).body[0]
+    except Exception:
+        return None, {}
+    module_globals = vars(import_module(owner.__module__))
+    value = next(
+        (
+            n.value
+            for n in getattr(class_node, "body", [])
+            if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == name
+        ),
+        None,
+    )
+    if isinstance(value, ast.Call) and ast_get_object(value.func, module_globals) is dataclasses.field:
+        kwargs = {k.arg: k.value for k in value.keywords}
+        value = kwargs.get("default")
+        factory = kwargs.get("default_factory")
+        if isinstance(factory, ast.Lambda) and not ast.unparse(factory.args):
+            value = factory.body
+    return (value if isinstance(value, ast.Call) else None), module_globals
+
+
+def get_dataclass_field_default_spec(dataclass_type, name: str, annotation) -> dict | None:
+    """Gets how a dataclass field's class instance default is instantiated.
+
+    The default can be given as ``SomeClass(...)``, ``field(default=SomeClass(...))``,
+    ``field(default_factory=lambda: SomeClass(...))`` or ``field(default_factory=SomeClass)``. Except for
+    the last, it is read from the source code, and as for the instance defaults of signatures, only
+    keyword arguments with constant values are supported.
+    """
+    from ._signatures import is_convertible_to_dict
+    from ._typehints import get_subclass_types, is_subclass_or_implements_protocol
+
+    factory = dataclass_type.__dataclass_fields__[name].default_factory
+    init_args: dict | None = {}
+    if inspect.isclass(factory):
+        class_type = factory
+    else:
+        call, module_globals = get_dataclass_field_default_call(dataclass_type, name)
+        if call is None or call.args:
+            return None
+        class_type = ast_get_call_class_type(call, module_globals)
+        init_args = ast_get_call_constant_kwargs(call)
+    subclass_types = get_subclass_types(annotation)
+    if (
+        class_type
+        and init_args is not None
+        and subclass_types
+        and not is_convertible_to_dict(class_type)  # dataclass-like defaults are converted with their values
+        and is_subclass_or_implements_protocol(class_type, subclass_types)
+    ):
+        return subclass_spec_from_call(class_type, init_args)
+    return None
 
 
 def get_field_data_pydantic1_model(field, name, doc_params):

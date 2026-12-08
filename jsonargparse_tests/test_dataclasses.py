@@ -34,6 +34,7 @@ from jsonargparse_tests.conftest import (
     get_parser_help,
     json_or_yaml_load,
     skip_if_docstring_parser_unavailable,
+    source_unavailable,
 )
 
 annotated = typing_extensions_import("Annotated")
@@ -359,6 +360,76 @@ def test_dataclass_field_default_factory(parser):
     cfg = parser.get_defaults()
     assert cfg.a1 == [1, 2, 3]
     assert cfg.a2 == {"a": 1.2, "b": 3.4}
+
+
+class MyClass:
+    def __init__(self, a: float = 0.0, b: int = 0):
+        self.a = a
+        self.b = b
+
+
+class MySubclass(MyClass):
+    pass
+
+
+@dataclasses.dataclass
+class DataFieldInstanceDefaults:
+    direct: MyClass = MyClass(a=0.1)
+    field_default: MyClass = dataclasses.field(default=MyClass(a=0.2))
+    field_factory: MyClass = dataclasses.field(default_factory=lambda: MySubclass(a=0.3))
+    field_factory_class: MyClass = dataclasses.field(default_factory=MySubclass)
+
+
+def test_dataclass_field_instance_defaults_partial_override(parser):
+    parser.add_argument("--data", type=DataFieldInstanceDefaults)
+    cfg = parser.parse_args(
+        ["--data.direct.b=1", "--data.field_default.b=2", "--data.field_factory.b=3", "--data.field_factory_class.b=4"]
+    )
+    init = parser.instantiate(cfg)
+    assert (type(init.data.direct), init.data.direct.a, init.data.direct.b) == (MyClass, 0.1, 1)
+    assert (type(init.data.field_default), init.data.field_default.a, init.data.field_default.b) == (MyClass, 0.2, 2)
+    assert (type(init.data.field_factory), init.data.field_factory.a, init.data.field_factory.b) == (MySubclass, 0.3, 3)
+    assert (type(init.data.field_factory_class), init.data.field_factory_class.b) == (MySubclass, 4)
+    dump = json_or_yaml_load(parser.dump(parser.get_defaults()))
+    assert dump["data"]["field_factory"] == {"class_path": f"{__name__}.MySubclass", "init_args": {"a": 0.3, "b": 0}}
+
+
+@dataclasses.dataclass
+class DataFieldInstanceDefaultsChild(DataFieldInstanceDefaults):
+    field_factory: MyClass = dataclasses.field(default_factory=lambda: MyClass(a=0.4))
+
+
+def test_dataclass_field_instance_defaults_inherited(parser):
+    parser.add_argument("--data", type=DataFieldInstanceDefaultsChild)
+    cfg = parser.parse_args(["--data.direct.b=1", "--data.field_factory.b=2"])
+    init = parser.instantiate(cfg)
+    assert (type(init.data.direct), init.data.direct.a, init.data.direct.b) == (MyClass, 0.1, 1)
+    assert (type(init.data.field_factory), init.data.field_factory.a, init.data.field_factory.b) == (MyClass, 0.4, 2)
+
+
+A_VALUE = 0.5
+
+
+@dataclasses.dataclass
+class DataFieldInstanceDefaultsUnsupported:
+    positional: MyClass = dataclasses.field(default_factory=lambda: MyClass(0.5))
+    non_constant: MyClass = MyClass(a=A_VALUE)
+
+
+@pytest.mark.parametrize("field", ["positional", "non_constant"])
+def test_dataclass_field_instance_defaults_unsupported(parser, field):
+    parser.add_argument("--data", type=DataFieldInstanceDefaultsUnsupported)
+    with pytest.raises(ArgumentError) as ctx:
+        parser.parse_args([f"--data.{field}.b=1"])
+    ctx.match("Can't override parameters of the default")
+
+
+def test_dataclass_field_instance_defaults_source_unavailable(parser):
+    with source_unavailable():
+        parser.add_argument("--data", type=DataFieldInstanceDefaults)
+    assert isinstance(parser.get_defaults().data.direct, MyClass)
+    cfg = parser.parse_args(["--data.field_factory_class.b=1"])
+    assert parser.instantiate(cfg).data.field_factory_class.b == 1
 
 
 class UntypedClass:

@@ -1996,6 +1996,9 @@ the complexity of unrelated code.
 
 .. testsetup:: ast_resolver
 
+    from dataclasses import field
+
+
     class BaseClass:
         pass
 
@@ -2113,6 +2116,9 @@ the complexity of unrelated code.
 
     # Class instance: only keyword arguments with ``ast.Constant`` value
     class_instance: SomeClass = SomeClass(param=1)
+
+    # Dataclass field: as above, also with field(default=...) or field(default_factory=lambda: ...)
+    class_instance: SomeClass = field(default_factory=lambda: SomeClass(param=1))
 
     # Lambda returning class instance: lambda arguments passed unchanged and in order,
     # other arguments only keyword with ``ast.Constant`` value
@@ -2894,7 +2900,10 @@ with a particular behavior. An example is:
 Adding this class to a parser works without issues. In limited cases the
 :ref:`ast-resolver` figures out how the original default was instantiated, and
 then the parse methods give a dict with ``class_path`` and ``init_args`` instead
-of the instance. :meth:`instantiate <.ArgumentParser.instantiate>` creates a new
+of the instance. This includes the fields of dataclasses, with the default given
+directly, with ``field(default=...)`` or with ``field(default_factory=lambda:
+...)``. A class given as ``default_factory`` is converted without the AST
+resolver. :meth:`instantiate <.ArgumentParser.instantiate>` creates a new
 instance, which avoids the mutability problem.
 
 When the :ref:`ast-resolver` does not support the case, or the source code is

@@ -88,6 +88,12 @@ Added
   class attributes from Sphinx style ``#:`` comments, which doesn't require
   ``docstring-parser`` (`#1032
   <https://github.com/mauvilsa/jsonargparse/pull/1032>`__).
+- Class instance defaults of dataclass fields are now converted to
+  ``class_path`` and ``init_args`` when given as ``field(default_factory=MyClass)``,
+  or, by the AST resolver, directly, with ``field(default=...)`` or with
+  ``field(default_factory=lambda: ...)``, so that giving some of their
+  parameters keeps the others (`#1053
+  <https://github.com/mauvilsa/jsonargparse/pull/1053>`__).
 
 Fixed
 ^^^^^
