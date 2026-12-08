@@ -62,6 +62,25 @@ Not included:
 - **Workaround:** use properties instead of attributes set in `__post_init__`.
   It works, but it changes how the classes are written.
 
+#### J05: overriding one field of a plain-class default loses its other values
+
+**S1** · 1 of 6 · [inventory](inventory.md#j05) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-instance-default-partial-override) · [draft](prs/fix-instance-default-partial-override.md)
+
+- **What goes wrong:** with a default of `Sampler(fraction=0.2)`,
+  `--sampler.seed=3` gives `fraction=0.0`. A default of a subclass even turns
+  into the base class.
+  - In a function signature, jsonargparse already reads how the default was
+    built from the source code, so it works there; a dataclass field's default
+    isn't read, so it doesn't.
+- **Impact:**
+  - A rule in one project's agent guidelines.
+  - `None`-then-build defaults in 5 places, which hide the real default from
+    `--help`.
+- **Workaround:** use a dataclass or `lazy_instance`.
+- **Fix:** read dataclass field defaults the same way, and when a default's
+  arguments still can't be known, fail with a clear error instead of silently
+  losing values. Not a breaking change.
+
 #### J14: a string that names a file is replaced by the file's contents
 
 **S2** · 1 incident; the workaround is in 4 of 6 · [inventory](inventory.md#j14) · [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-str-value-read-as-config) · [issue draft](issues/str-value-read-as-config.md)
@@ -331,18 +350,6 @@ Not included:
   replaces the dict, so the overlays that drop entries keep working. It isn't a
   breaking change, since `d+:` fails today. Lists already work this way across
   config files: `xs+: [2, 3]` in a later config appends to the earlier list.
-
-#### J05: overriding one field of a plain-class default loses its other values
-
-**S1** · 1 of 6 · [inventory](inventory.md#j05)
-
-- **What goes wrong:** with a default of `Sampler(fraction=0.2)`,
-  `--sampler.seed=3` gives `fraction=0.0`.
-- **Impact:**
-  - A rule in one project's agent guidelines.
-  - `None`-then-build defaults in 5 places, which hide the real default from
-    `--help`.
-- **Workaround:** use a dataclass or `lazy_instance`.
 
 #### J11: subclass mode breaks section files and `--help`
 

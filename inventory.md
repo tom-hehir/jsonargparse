@@ -211,7 +211,7 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 |---|---|---|---|---|---|---|---|
 | [J01](#j01) | Callable Protocol (and `Callable[..., C]`) rejects classes whose instances implement it; 🟢 Protocol case fixed by #1043, `Callable` case open | regression-or-pin | 🔴 S1 | small | likely-bug | 4.51 ✅ 4.53 ❌ v5 ❌ | [`J01_protocol_call_returns_class.py`](repros/J01_protocol_call_returns_class.py) |
 | [J04](#j04) | Dataclass with a non-first base from another module: every field silently unvalidated 🔧 | bug | 🔴 S1 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J04_mixin_base_unvalidated.py`](repros/J04_mixin_base_unvalidated.py) |
-| [J05](#j05) | Plain-class instance default: a partial override silently discards its values | bug | 🔴 S1 | small–medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py) |
+| [J05](#j05) | Plain-class instance default: a partial override silently discards its values 🔧 | bug | 🔴 S1 | small–medium | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py) |
 | [J06](#j06) | Dict fields in overlays: key set replaced, surviving keys merged; dotted form merges | intended-but-awkward | 🔴 S1 | medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J06_dict_overlay_key_set.py`](repros/J06_dict_overlay_key_set.py) |
 | [J07](#j07) | LightningCLI 2.6.x calls APIs removed in v5; the migration guide now notes it | lightning-interplay | 🔴 S1 | small (Lightning) | n/a (PR open) | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J07_lightningcli_removed_v5_apis.py`](repros/J07_lightningcli_removed_v5_apis.py) |
 | [J02](#j02) | Protocol matching needs identical annotations: jaxtyping never equal; Modules need `-> Any` | bug | 🟠 S2 | small | likely-bug / debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J02_protocol_exact_annotations.py`](repros/J02_protocol_exact_annotations.py) |
@@ -991,7 +991,10 @@ also merges plain dicts nested inside the entries. Not a breaking change
 ([review](#breaking-review)).
 
 #### <a id="j05"></a>J05 Overriding one field of a plain-class instance default discards its other values
-🔴 **S1** · small–medium · debatable · hit in 1 of 6 · [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py)
+🔴 **S1** · small–medium · likely-bug · hit in 1 of 6 · [`J05_instance_default_partial_override.py`](repros/J05_instance_default_partial_override.py)
+
+> [!NOTE]
+> **🔧 Fix branch**: `fix-instance-default-partial-override` (draft PR in `prs/`; not pushed).
 
 **In short:** when a field's default is an instance of a plain class, setting
 one of its fields (on the command line or in YAML) rebuilds it from the class
@@ -1006,7 +1009,8 @@ sampler: Sampler = field(default_factory=lambda: Sampler(fraction=0.2))
 `--c.sampler.seed=3` builds `Sampler(fraction=0.0, seed=3)`: the 0.2 is lost.
 `Optional[Sampler]` behaves the same. The default dump writes "Unable to
 serialize instance <...>" ([J09](#j09)), which doesn't reload. `lazy_instance`
-and pydantic instances keep 0.2.
+and pydantic instances keep 0.2. If the default is an instance of a subclass,
+the override also builds the base class instead (checked 2026-12-08).
 
 **Impact on us:** a rule in one project's agent guidelines, and
 `None`-then-construct defaults in 5 places, which hide the real default from
@@ -1014,13 +1018,23 @@ and pydantic instances keep 0.2.
 
 **Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
 
-**Cause:** `_signatures.py` converts only None, dict, Namespace, lazy and
-dataclass-like defaults. A plain instance stays opaque, so overrides start from
-the class defaults.
+**Cause:** for a signature default such as `Sampler(fraction=0.2)`, the AST
+resolver reads the call from the source and converts it to `class_path` and
+`init_args`, so overrides already keep the other values there. A dataclass's
+`__init__` is generated and has no source, so its field defaults stay opaque
+instances. The subclass branch of `adapt_typehints` then ignores the instance
+as the previous value and builds the type's class from the given parameters.
 
-**Suggestion:** recover `init_args` when every `__init__` parameter can be read back as
-an attribute; otherwise warn or raise at `add_argument` time ("use
-`lazy_instance`").
+**Fix:** two commits. (1) A partial override (dotted option, or a dict without
+`class_path`) of an instance default whose `init_args` are unknown fails with
+an error suggesting `lazy_instance`, instead of silently discarding values.
+(2) Dataclass field defaults are converted to `class_path` and `init_args`: a
+class given as `default_factory` directly, and `C(k=1)`, `field(default=C(k=1))`
+or `field(default_factory=lambda: C(k=1))` through the AST resolver, read from
+the class that defines the field. Not breaking: no test locks the override
+result, and `test_subclass_signature_instance_default` (no override) passes.
+Recovering `init_args` from attributes, suggested earlier, was dropped: it is
+silently wrong whenever a constructor transforms its arguments.
 
 #### <a id="j25"></a>J25 A section file given to a parent group resets nullable sections
 🟠 **S2** · small–medium · debatable (docs) · hit in 1 of 6 · [`J25_section_file_resets_section.py`](repros/J25_section_file_resets_section.py)

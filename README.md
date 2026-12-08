@@ -15,7 +15,7 @@ Which items need a breaking change for 5.0.0 (none, as reviewed for
 
 Every issue ID links to a longer description in [`inventory.md`](inventory.md),
 with a standalone script in [`repros/`](repros/). Each fix branch is cut from
-`main` (3b30c14; J16 + J39 from 2656bf3); its new tests fail without the fix, the full test suite passes
+`main` (3b30c14; J16 + J39 from 2656bf3; J05 from 3816e5e); its new tests fail without the fix, the full test suite passes
 on Python 3.12 and 3.14, and ruff and mypy report nothing new.
 
 **Severity** (estimated): **S1** silent wrong values or lost validation in normal
@@ -31,9 +31,10 @@ needs an unusual setup · **S3** real but contained, or has a clean workaround �
 | # | ID | What goes wrong | Sev | Draft | Code | Tests | Docs | Changelog | Links |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | [J16](inventory.md#j16) + [J39](inventory.md#j39) | A dataclass default with attributes that aren't `__init__` parameters (set in `__post_init__`, or `init=False`), or with `slots=True`, is rejected for union, `Optional` and subclass types | S2 | PR | +8 −1 | +45 | – | +8 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-default-instance-non-field-attributes) · [draft](prs/fix-default-instance-non-field-attributes.md) |
-| 2 | [J14](inventory.md#j14) | With `sub_configs=True`, a `str` value that names an existing file is replaced by the file's contents, and large files are read several times | S2 | Issue, with a prototype fix | +2 | +32 | – | +4 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-str-value-read-as-config) · [draft](issues/str-value-read-as-config.md) |
-| 3 | [J04](inventory.md#j04) + [J44](inventory.md#j44) | A dataclass whose second base is in another module silently loses validation of every field; or an inherited field resolves to a different class of the same name | S1 | PR | +18 −7 | +40 −1 | – | +5 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-inherited-annotation-namespace) · [draft](prs/fix-inherited-annotation-namespace.md) |
-| 4 | [J15](inventory.md#j15) | A subscripted generic (`Model[int]`) rejects the `init_args` of a subclass given as `class_path` | S2 | PR | +3 −4 | +27 | – | +4 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-subscripted-generic-init-args) · [draft](prs/fix-subscripted-generic-init-args.md) |
+| 2 | [J05](inventory.md#j05) | Giving some parameters of a class instance default discards its other values and class, e.g. a dataclass field with `default_factory=lambda: MyClass(a=0.5)` | S1 | PR | +116 −17 | +80 | +13 −2 | +11 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-instance-default-partial-override) · [draft](prs/fix-instance-default-partial-override.md) |
+| 3 | [J14](inventory.md#j14) | With `sub_configs=True`, a `str` value that names an existing file is replaced by the file's contents, and large files are read several times | S2 | Issue, with a prototype fix | +2 | +32 | – | +4 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-str-value-read-as-config) · [draft](issues/str-value-read-as-config.md) |
+| 4 | [J04](inventory.md#j04) + [J44](inventory.md#j44) | A dataclass whose second base is in another module silently loses validation of every field; or an inherited field resolves to a different class of the same name | S1 | PR | +18 −7 | +40 −1 | – | +5 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-inherited-annotation-namespace) · [draft](prs/fix-inherited-annotation-namespace.md) |
+| 5 | [J15](inventory.md#j15) | A subscripted generic (`Model[int]`) rejects the `init_args` of a subclass given as `class_path` | S2 | PR | +3 −4 | +27 | – | +4 | [diff](https://github.com/mauvilsa/jsonargparse/compare/main...tom-hehir:jsonargparse:fix-subscripted-generic-init-args) · [draft](prs/fix-subscripted-generic-init-args.md) |
 
 ## Fix branches, lower priority
 
@@ -56,7 +57,6 @@ was awkward in these projects, rather than bugs.
 
 | ID | What | Kind | Sev |
 |---|---|---|---|
-| [J05](inventory.md#j05) | Plain-class instance default: a partial override silently discards its values | bug | S1 |
 | [J06](inventory.md#j06) | Dict fields in overlays: key set replaced, surviving keys merged; dotted form merges | intended but awkward | S1 |
 | [J07](inventory.md#j07) | LightningCLI 2.6.x calls APIs removed in v5 (the migration guide now notes it) | lightning interplay | S1 |
 | [J02](inventory.md#j02) | Protocol matching needs identical annotations: jaxtyping never equal; Modules need `-> Any` | bug | S2 |
