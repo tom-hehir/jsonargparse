@@ -277,7 +277,7 @@ Fixed upstream, so not in this table: [J03](#j03), [J08](#j08), [J21](#j21),
 🔴 **S1** · small · likely-bug · hit in 4 of 6 · [`J01_protocol_call_returns_class.py`](repros/J01_protocol_call_returns_class.py)
 
 > [!NOTE]
-> **🟢 Partly fixed upstream**: the Protocol case is fixed on main by [#1043](https://github.com/mauvilsa/jsonargparse/pull/1043), merged 2026-11-27 (text in `prs/`), not yet released and not on the v4 branch. The `Callable[..., Class]` case is still open; its fix is held back on the local branch `fix-callable-class-instances`.
+> **🟢 Partly fixed upstream**: the Protocol case is fixed on main by [#1043](https://github.com/mauvilsa/jsonargparse/pull/1043), merged 2026-11-27 (text in `prs/`), not yet released and not on the v4 branch. A v4 backport is not sought: the fix comes with the move to v5. The `Callable[..., Class]` case is still open; its fix is held back on the local branch `fix-callable-class-instances`.
 
 **In short:** since 4.52, a Protocol whose `__call__` returns a class (and
 likewise a `Callable[..., Class]`) is treated as a factory for that class. So a

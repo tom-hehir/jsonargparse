@@ -36,13 +36,16 @@ As of 2026-12-08.
 2. [J05](inventory.md#j05): branch pushed, PR text drafted.
 3. [J15](inventory.md#j15): rebased on current `main`, PR text drafted.
 4. [J14](inventory.md#j14): rebased on current `main`, issue text drafted with a prototype fix. A real bug, but lower priority.
-5. [J01](inventory.md#j01): ask whether #1043 can be backported to the `v4` branch. Without it, every 4.52+ v4 release still rejects such classes. No code needed.
 
 **Later:**
 
 - [J04](inventory.md#j04) + [J44](inventory.md#j44): fix branch ready, 11 commits behind `main`.
 - [J06](inventory.md#j06): `+` for dicts, agreed with the maintainer in #999; not yet written.
 - [J26](inventory.md#j26): fix branch ready; no project is affected now.
+
+**Settled by moving to v5:**
+
+- [J01](inventory.md#j01), the Protocol case: fixed on `main` by #1043, so it comes with 5.0.0. A backport to `v4` is not sought; the projects keep their workarounds until they move to v5. The `Callable[..., Class]` case stays held back.
 
 **Waiting on others:**
 
