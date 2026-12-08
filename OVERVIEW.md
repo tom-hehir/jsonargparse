@@ -16,8 +16,10 @@ Not included:
   that saved it;
 - J30, fixed upstream by [#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) and
   [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047);
-- J37's main part, fixed by #1044; what is left (a `Unset` default doesn't
-  reload on v5) is minor;
+- J37: the serializer part was fixed by #1044, and a `Unset` default turned out
+  to be unsupported usage, now deprecated by
+  [#1051](https://github.com/mauvilsa/jsonargparse/pull/1051) (v4) and rejected
+  by [#1052](https://github.com/mauvilsa/jsonargparse/pull/1052) (main);
 - J01's Protocol case, fixed upstream by
   [#1043](https://github.com/mauvilsa/jsonargparse/pull/1043);
 - J07, which needs a change in Lightning (a PR is open there);

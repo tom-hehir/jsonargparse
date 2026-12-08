@@ -17,8 +17,8 @@ has the detail.
   code, a pin or an incident caused by the issue.
 
 > [!IMPORTANT]
-> **54 open issues** (🔴 5 S1 · 🟠 19 S2 · 🟡 18 S3 · ⚪ 12 S4), **5 fixed
-> upstream** (🟢), and one found not to be a jsonargparse issue.
+> **50 open issues** (🔴 5 S1 · 🟠 17 S2 · 🟡 16 S3 · ⚪ 12 S4), **9 fixed or
+> settled upstream** (🟢), and one found not to be a jsonargparse issue.
 
 <a id="contents"></a>
 
@@ -138,10 +138,11 @@ With `unset_sentinel=True` on, [J59](#j59) also broke saved configs, until [#104
    4.47 (only `true`/`false`), so not a v5 regression; accepting `1`/`0`, or
    warning, would be kinder.
 7. **Smaller v5 changes**: `init_args: {args: []}` is dumped for every
-   `nn.Module` subclass without its own `__init__` ([J49](#j49), cosmetic); a
-   `jsonargparse.Unset` default no longer reloads (import-path denylist,
-   [J37](#j37)). Both raised in #999 as fixes to make before the release (see
-   [below](#breaking-review)).
+   `nn.Module` subclass without its own `__init__` ([J49](#j49), cosmetic),
+   raised in #999 as a fix to make before the release (see
+   [below](#breaking-review)). 🟢 A `jsonargparse.Unset` default no longer
+   reloads ([J37](#j37)): the maintainer explained this is unsupported usage;
+   his #1051 and #1052 (open) add a warning in v4 and an error in v5.
 8. 🟢 **What v5 fixed for us** (see [Fixed upstream](#resolved)):
    - `None` dumped as text with `unset_sentinel=True` ([J59](#j59), our [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044),
      finished by the maintainer), which also fixed the registered-serializer
@@ -185,8 +186,11 @@ Raised in #999 to settle before the release:
 - **[J22](#j22):** the `dump` docstring says `skip_unset` excludes entries whose
   value is `None`, while `DOCUMENTATION.rst` says it skips entries that weren't
   given a value. Changing it after 5.0.0 would be breaking.
-- **[J37](#j37):** a v5 regression; the `Unset` dump that 4.x reloads is refused
-  by v5's import-path denylist.
+- **[J37](#j37):** raised as a v5 regression, since the `Unset` dump that 4.x
+  reloads is refused by v5's import-path denylist. The maintainer
+  [replied](https://github.com/mauvilsa/jsonargparse/issues/999#issuecomment-7509043613) that `Unset` in a signature was never supported: it means no
+  value was given, so it shouldn't appear in a config. [#1051](https://github.com/mauvilsa/jsonargparse/pull/1051) (v4) deprecates
+  this usage and [#1052](https://github.com/mauvilsa/jsonargparse/pull/1052) (main) rejects it.
 - **[J49](#j49):** a v5 output change from #986; it reloads fine, so fixing it
   before the release only avoids churn in saved configs.
 
@@ -234,7 +238,6 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 | [J34](#j34) | A docstring-parser failure silently drops constructor parameters | bug | 🟡 S3 | trivial | likely-bug | ? (not rerun) | — |
 | [J35](#j35) | Stale `--config` in nested parsers of a parser subclass | bug | 🟡 S3 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J35_stale_config_nested_parser.py`](repros/J35_stale_config_nested_parser.py) |
 | [J36](#j36) | Tuple-keyed dicts keep string keys; tuple-key default dump doesn't reload | bug | 🟡 S3 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J36_tuple_keyed_dict.py`](repros/J36_tuple_keyed_dict.py) |
-| [J37](#j37) | Sentinels: `Unset` doesn't reload on v5; 🟢 `register_type` serializer applied by union arm fixed by #1044 | bug | 🟡 S3 | small–medium | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py) |
 | [J38](#j38) | Function as `class_path` judged by return annotation only | intended-but-awkward | 🟡 S3 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J38_function_class_path_return.py`](repros/J38_function_class_path_return.py) |
 | [J39](#j39) | Slotted dataclass defaults crash (`vars()`) 🔧 | bug | 🟡 S3 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J39_slotted_dataclass_default.py`](repros/J39_slotted_dataclass_default.py) |
 | [J40](#j40) | `null` accepted for non-Optional fields with a default (config only) | intended-but-awkward | 🟡 S3 | small | intended | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J40_null_for_non_optional.py`](repros/J40_null_for_non_optional.py) |
@@ -876,32 +879,6 @@ parse as JSON"). One project uses a wrapper type instead.
 
 **Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
 
-#### <a id="j37"></a>J37 Three-state sentinels don't round-trip
-🟡 **S3** (S1-grade silent data loss if used) · small–medium · likely-bug · hit in 1 of 6 · [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py)
-
-> [!NOTE]
-> **🟢 Partly fixed upstream**: since [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044), merged 2026-12-03, a registered
-> serializer is applied only to values of its type, so `--x=false` is saved as
-> `false` in either union order. The `Unset` default that doesn't reload on v5
-> is still open.
-
-**In short:** a sentinel type registered with a serializer can make other values
-in a union be saved as the sentinel. Given `register_type(InheritType, serializer=lambda v:
-"inherit", ...)` and `x: InheritType | bool = INHERIT`, `--x=false` is saved as
-`x: inherit` and loads back as the sentinel. With `bool | InheritType` it is
-correct. Separately, a `jsonargparse.Unset` default is saved as
-`jsonargparse._common.Unset`; 4.x loads it back, but v5's import-path denylist
-refuses it.
-
-**Impact on us:** one project has a sentinel design note; the projects avoid
-`register_type`.
-
-**Status:** serializer 4.51 ❌ 4.53 ❌ v5 ❌; `Unset` reload 4.51 ✅ 4.53 ✅
-v5 ❌. `Union[Any, Sentinel]` crashed `dump` on 4.50 and round-trips since
-4.51, so "sentinel arm first" hacks can go.
-
-**Fix:** apply a registered serializer only to values of its type.
-
 #### <a id="j39"></a>J39 A slotted dataclass instance as a default crashes
 🟡 **S3** (no current user) · trivial · likely-bug · hit in 1 of 6 · [`J39_slotted_dataclass_default.py`](repros/J39_slotted_dataclass_default.py)
 
@@ -1515,6 +1492,7 @@ Merged upstream. *Released* says whether a release has the fix yet.
 | [J24](#j24) | A class default of a callable type, in a union or a dataclass default, is saved without its `init_args` | 🟠 S2 | our #1045 (main), test fixed by the maintainer; merged 2026-12-04 | No: after 5.0.0rc2; no 4.x backport | Saved configs record the default's hyperparameters, so they no longer depend on the code's defaults at reload |
 | [J59](#j59) | With `unset_sentinel=True`, `None` in some unions is dumped as text | 🟠 S2 | our #1044 (main), reworked by the maintainer; merged 2026-12-03 | No: after 5.0.0rc2; no 4.x backport | Saved configs with `None` paths, durations and callables reload. Also fixed: part of [J37](#j37), the `null` part of [J13](#j13) |
 | [J30](#j30) | `class_path` specs in `Any` fields are turned into filled-in Namespaces | 🟡 S3 | #1046 (v4 branch), #1047 (main), by the maintainer; merged 2026-12-02 | No: 4.54 and 5.0 not out | Payloads in `Any` reach the code as written. The "bare `dict`" rule can go |
+| [J37](#j37) | A registered sentinel serializer is applied to other union values; a `jsonargparse.Unset` default doesn't reload on v5 | 🟡 S3 | #1044 (main), serializer part; the `Unset` part is unsupported usage: #1051 (v4 branch) warns, #1052 (main) rejects, both open | No: after 5.0.0rc2 | Sentinel unions save every value correctly. Use a custom or PEP 661 sentinel, not `Unset` |
 | [J21](#j21) | Changing `class_path` keeps the old class's `init_args`, including defaults | 🟠 S2 | #1038 (main), #1037 (v4 branch), by the maintainer; merged 2026-11-25 | No: after 5.0.0rc2; 4.54 not out | Switching a class (Adam to AdamW) gets the new class's own defaults. On v5, overlays that switch `class_path` and relied on values carrying over need `prior_init_args: keep` |
 | [J01](#j01) (Protocol case) | A callable Protocol whose `__call__` returns a class rejects a class whose instances implement it | 🔴 S1 | our #1043 (main); merged 2026-11-27 | No: after 5.0.0rc2; no 4.x backport | Loss classes for such Protocols parse again on v5. Left: the `Callable[..., Class]` case, so J01 is still listed as open |
 | [J08](#j08) | Nested `class_path` parse time grows exponentially with depth | 🟠 S2 | our #1036 (main); merged 2026-11-23 | No: after 5.0.0rc2; no 4.x backport | Real configs parse in 3.8 s, not 35 s; a parked ~180-line cache can go |
@@ -1523,8 +1501,7 @@ Merged upstream. *Released* says whether a release has the fix yet.
 | [J03](#j03) | The #968 union-default leak, which our 4.51.0 pins keep | 🔴 S1 | #968 | 4.52.0 | Fixed upstream; what is left is ours: move off 4.51 once [J01](#j01)'s fix is released (main only, so v5) ([J18](#j18), [J07](#j07) also hold pins) |
 
 Partly fixed, so still listed as open: [J01](#j01) (the `Callable[..., Class]` case),
-[J13](#j13) (`null` fixed by #1044; other values are still coerced to strings),
-[J37](#j37) (the serializer part fixed by #1044; the `Unset` reload is open) and
+[J13](#j13) (`null` fixed by #1044; other values are still coerced to strings) and
 [J12](#j12) (v5 messages are better, but still bury the cause).
 
 #### <a id="j24"></a>🟢 J24 A class default for a Protocol field is saved as a bare import path, without its arguments
@@ -1663,6 +1640,36 @@ too, so sklearn meta-estimators fail with `'Namespace' object has no attribute
 
 **Suggestion:** treat `Any` values as data unless instantiation is on; on v5, warn
 when a spec is passed to an untyped parameter.
+
+#### <a id="j37"></a>🟢 J37 Three-state sentinels don't round-trip
+🟡 **S3** · done on main (#1044, v5 only); `Unset` part settled as unsupported usage · likely-bug · hit in 1 of 6 · [`J37_register_type_union_serializer.py`](repros/J37_register_type_union_serializer.py)
+
+> [!TIP]
+> **🟢 Fixed or settled upstream.** The serializer part was fixed by [#1044](https://github.com/mauvilsa/jsonargparse/pull/1044),
+> merged 2026-12-03: a registered serializer is applied only to values of its
+> type, so `--x=false` is saved as `false` in either union order. For the
+> `Unset` part, the maintainer [explained in #999](https://github.com/mauvilsa/jsonargparse/issues/999#issuecomment-7509043613)
+> that `Unset` was never meant for signatures: it marks a value that wasn't
+> given, so it shouldn't appear in a config. [#1051](https://github.com/mauvilsa/jsonargparse/pull/1051) (v4) deprecates using it as
+> a type or default and loading it from a config; [#1052](https://github.com/mauvilsa/jsonargparse/pull/1052) (main) rejects it,
+> with an error suggesting a custom sentinel. Both are open as of 2026-12-08.
+
+**In short:** a sentinel type registered with a serializer can make other values
+in a union be saved as the sentinel. Given `register_type(InheritType, serializer=lambda v:
+"inherit", ...)` and `x: InheritType | bool = INHERIT`, `--x=false` is saved as
+`x: inherit` and loads back as the sentinel. With `bool | InheritType` it is
+correct. Separately, a `jsonargparse.Unset` default is saved as
+`jsonargparse._common.Unset`; 4.x loads it back, but v5's import-path denylist
+refuses it.
+
+**Impact on us:** one project has a sentinel design note; the projects avoid
+`register_type`, and none uses `jsonargparse.Unset` in a signature.
+
+**Status:** serializer 4.51 ❌ 4.53 ❌ v5 ❌, fixed on main by #1044; `Unset`
+reload 4.51 ✅ 4.53 ✅ v5 ❌, unsupported usage. `Union[Any, Sentinel]` crashed
+`dump` on 4.50 and round-trips since 4.51, so "sentinel arm first" hacks can go.
+
+**Fix:** apply a registered serializer only to values of its type (done).
 
 #### <a id="j21"></a>🟢 J21 Changing `class_path` keeps the old class's `init_args`
 🟠 **S2** · done (main, v4 branch; unreleased) · intended · hit in 3 of 6 · [`J21_class_path_switch_keeps_init_args.py`](repros/J21_class_path_switch_keeps_init_args.py)

@@ -74,7 +74,7 @@ status in the inventory.
 | `J33_pep695_recursive_alias.py` | J33 | ✗ (tuples) | ✗ (nested rejected) | ✗ (nested rejected) |
 | `J35_stale_config_nested_parser.py` | J35 | ✗ | ✗ | ✗ |
 | `J36_tuple_keyed_dict.py` | J36 | ✗ | ✗ | ✗ |
-| `J37_register_type_union_serializer.py` | J37 | ✗ | ✗ | ✗ (and `Unset` doesn't reload) |
+| `J37_register_type_union_serializer.py` | J37 | ✗ | ✗ | ✗ (and `Unset` doesn't reload: unsupported usage, rejected by #1052) |
 | `J38_function_class_path_return.py` | J38 | ✗ | ✗ | ✗ |
 | `J39_slotted_dataclass_default.py` | J39 | ✗ | ✗ | ✗ |
 | `J40_null_for_non_optional.py` | J40 | ✗ | ✗ | ✗ |

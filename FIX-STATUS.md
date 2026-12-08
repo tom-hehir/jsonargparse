@@ -62,6 +62,5 @@ branch.
 
 ## No fix branch
 
-J02 (jaxtyping), J18 + J31 (stubs setting), and J33, J34, J35, J36, J37 (the
-`Unset` part). J31 has
+J02 (jaxtyping), J18 + J31 (stubs setting), and J33, J34, J35, J36. J31 has
 a tested one-line fix.
