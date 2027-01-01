@@ -92,6 +92,7 @@ status in the inventory.
 | `J58_print_config_relative_paths.py` | J58 | ✗ | ✗ | ✗ |
 | `J59_unset_sentinel_none_dumped_as_text.py` | J59 | ✗ (`Path`/`timedelta`; Callable ✓) | ✗ | ✗ (also main 670f094; widened 2026-11-26) |
 | `J60_help_default_unset.py` | J60 | ✗ | ✗ | ✗ (with `unset_sentinel=True`; added 2026-11-26) |
+| `J61_any_field_dataclass_default.py` | J61 | ✓ | ✓ | ✗ (5.0.0; added 2027-01-01) |
 
 No script for J03 (the #968 leak needs real model classes to trigger; no minimal
 form was found), J20, J32, J45, J50, J52, J55, J57 (features, intended behaviour

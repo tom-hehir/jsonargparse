@@ -89,6 +89,7 @@ was awkward in these projects, rather than bugs.
 | [J23](inventory.md#j23) | v5: a required `X \| None` can't be given `null` unless `unset_sentinel=True` (intended; now in the migration guide) | v5 migration | S2 |
 | [J25](inventory.md#j25) | A section file given to a parent group resets nullable sections | intended but awkward | S2 |
 | [J22](inventory.md#j22) | `dump()` drops explicit `null`s; reload gives the default | intended but awkward | S3 |
+| [J61](inventory.md#j61) | With dataclass subclasses enabled, an `Any`, `object` or unresolved field with a dataclass default can't be parsed (`vars()`), since v5; a small fix is tested, with no branch | bug | S2 |
 | [J31](inventory.md#j31) | `stubs_resolver_allow_py_files=True` gives sklearn `Ridge` zero parameters | bug | S3 |
 | [J32](inventory.md#j32) | `**kwargs`/untyped constructors need hand-written typed wrappers | intended but awkward | S3 |
 | [J33](inventory.md#j33) | Recursive PEP 695 alias with a quoted self-reference fails | bug | S3 |

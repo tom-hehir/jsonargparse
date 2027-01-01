@@ -231,6 +231,7 @@ Sorted by severity, then ID. 🔧 marks the ones with a fix branch.
 | [J25](#j25) | A section file given to a parent group resets nullable sections | intended-but-awkward | 🟠 S2 | small–medium | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J25_section_file_resets_section.py`](repros/J25_section_file_resets_section.py) |
 | [J26](#j26) | Tagged union with an instance default rejects another member 🔧 | regression-or-pin | 🟠 S2 | small (branch) | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J26_tagged_union_instance_default.py`](repros/J26_tagged_union_instance_default.py) |
 | [J27](#j27) | One unevaluable annotation leaves every field of the class unvalidated 🔧 | bug | 🟠 S2 | small | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J27_quoted_forward_ref_in_union.py`](repros/J27_quoted_forward_ref_in_union.py) |
+| [J61](#j61) | With dataclass subclasses enabled, an `Any`, `object` or unresolved field with a dataclass default can't be parsed (`vars()`), since v5 | bug | 🟠 S2 | trivial | likely-bug | 4.51 ✅ 4.53 ✅ v5 ❌ | [`J61_any_field_dataclass_default.py`](repros/J61_any_field_dataclass_default.py) |
 | [J22](#j22) | `dump()` drops explicit `null`s; reload gives the default | intended-but-awkward | 🟡 S3 | small | debatable | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J22_dump_drops_null.py`](repros/J22_dump_drops_null.py) |
 | [J31](#j31) | `stubs_resolver_allow_py_files=True` gives sklearn `Ridge` zero parameters | bug | 🟡 S3 | trivial | likely-bug | 4.51 ❌ 4.53 ❌ v5 ❌ | [`J31_stubs_py_files_sklearn_ridge.py`](repros/J31_stubs_py_files_sklearn_ridge.py) |
 | [J32](#j32) | `**kwargs`/untyped constructors need hand-written typed wrappers | intended-but-awkward | 🟡 S3 | n/a | intended | ? | — |
@@ -398,6 +399,9 @@ it's rejected.
   have no validation at all (`batch_size: "sixteen"`, a bad `Literal`,
   `freeze_model: "maybe"` all pass), although that project's docs say they are
   validated. A scan of 4 projects found no other affected classes.
+- Checked again on 2027-01-01: that project parses each stage's own block a
+  second time, as its own class, when it prepares a run. That parse does reject
+  bad values, so only the fields every stage shares go unchecked.
 - It also makes parsing slower, because the unvalidated path walks through
   nested `class_path` values. Measured on 4.53.0 with the fix applied by hand,
   on that project's real run files (2026-11-26):
@@ -418,8 +422,12 @@ it's rejected.
 
 **Status:** 4.51 ❌ 4.53 ❌ v5 ❌.
 
+**Also on v5:** if such a class has a field with a dataclass default, parsing
+can fail outright ([J61](#j61)). One project hit this when moving to 5.0.0.
+
 **Workaround:** import the missing names in the subclass's module too, or put
-the other module's base first.
+the other module's base first, or remove `from __future__ import annotations`
+from the base's module.
 
 **Fix:** branch `fix-inherited-annotation-namespace` (+18 −7): look up each
 field's names in the module where that field was written, which is what
@@ -914,6 +922,73 @@ and dataclass sections are left untouched. The same happens inside `Any` fields
 
 #### <a id="j57"></a>J57 Bare-generic dataloader fields failed with `__args__`
 ⚪ **S4** · resolved in the project by typing the fields `Any`; not rechecked.
+
+#### <a id="j61"></a>J61 An `Any`, `object` or unresolved field with a dataclass default can't be parsed
+🟠 **S2** · trivial · likely-bug · hit in 1 of 6 · [`J61_any_field_dataclass_default.py`](repros/J61_any_field_dataclass_default.py)
+
+**In short:** with `set_parsing_settings(subclasses_enabled=["is_pure_dataclass"])`,
+v5 fails on a class with a field whose type accepts any value and whose default
+is a dataclass instance:
+
+```
+vars() argument must have __dict__ attribute
+```
+
+It fails even when the config doesn't mention the field, and the message names
+the field but not the reason.
+
+**Example:**
+
+```python
+set_parsing_settings(subclasses_enabled=["is_pure_dataclass"])
+
+@dataclass
+class Roles:
+    fit: str = "train"
+
+@dataclass
+class Config:
+    roles: Any = field(default_factory=Roles)
+
+parser = ArgumentParser(exit_on_error=False)
+parser.add_class_arguments(Config)
+parser.parse_object({})   # fails
+```
+
+**When it happens:** all three must hold.
+
+1. Dataclass subclasses are enabled, as above.
+2. The field is typed `Any` or `object`, or its type can't be resolved and falls
+   back to `Unvalidated` ([J04](#j04), [J27](#j27)).
+3. Its default is a dataclass instance. A plain class instance is fine.
+
+**Why it happens:** for such a field the default is stored as a plain
+`class_path` dict, not a Namespace. `ActionTypeHint._check_type` passes it to
+`copy_provenance`, which calls `vars()` on it. The call was added by #1001
+(cac526c), and is in every release from 5.0.0rc1 to 5.0.0.
+
+**Impact on us:** it blocked one project's move to v5. Its stage configs inherit
+a dataclass from another module as their second base, so [J04](#j04) left their
+fields unresolved, and two of them have dataclass defaults. 4.53 accepted this
+without checking the fields; on v5 those stages failed to parse.
+
+**Status:** 4.51 ✅ 4.53 ✅ v5 ❌ (5.0.0).
+
+**Workaround:** give the field its real type. If it has one that isn't being
+resolved, remove `from __future__ import annotations` from the module that
+defines the field (what that project did).
+
+**Fix:** no branch yet. In `_check_type`, copy the provenance only when the
+default is a Namespace:
+
+```python
+if isinstance(self.default, Namespace):
+    copy_provenance(self.default, prev_val, key="class_path")
+```
+
+Tried on 5.0.0: every case in the script parses, and the full test suite passes
+on Python 3.13. The fix for [J04](#j04) also cures the project's case, but not
+the `Any`, `object` or [J27](#j27) ones.
 
 #### <a id="j60"></a>J60 With `unset_sentinel=True`, `--help` shows required options as `default: Unset`
 ⚪ **S4** · trivial · likely-bug · seen in 2 of 6 (with the setting on) · [`J60_help_default_unset.py`](repros/J60_help_default_unset.py)

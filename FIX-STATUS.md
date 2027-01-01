@@ -66,5 +66,5 @@ branch.
 
 ## No fix branch
 
-J02 (jaxtyping), J18 + J31 (stubs setting), and J33, J34, J35, J36. J31 has
-a tested one-line fix.
+J02 (jaxtyping), J18 + J31 (stubs setting), and J33, J34, J35, J36, J61. J31
+has a tested one-line fix, and J61 a tested two-line fix.

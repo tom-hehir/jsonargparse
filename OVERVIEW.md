@@ -37,6 +37,7 @@ Not included:
   - J14: a path-typing convention in 28 files;
   - J15: +293 lines of marker ABCs.
 - **Cheapest to fix:**
+  - J61: a tested two-line fix, with no branch;
   - J31: a tested one-line fix, with no branch;
   - J10: about 3 lines.
 
@@ -287,6 +288,19 @@ Not included:
   The fix only changes the message.
 
 ## Bugs without a fix branch
+
+#### J61: an `Any` or unresolved field with a dataclass default can't be parsed
+
+**S2** · 1 of 6 · new in v5 · [inventory](inventory.md#j61)
+
+- **What goes wrong:** with dataclass subclasses enabled, parsing fails with
+  `vars() argument must have __dict__ attribute` if a field typed `Any` or
+  `object`, or one whose type can't be resolved (J04, J27), has a dataclass
+  instance as its default.
+- **Impact:** it blocked one project's move to 5.0.0, through J04.
+- **Workaround:** give the field a type that resolves. That project removed
+  `from __future__ import annotations` from one module.
+- **Note:** a two-line fix is tested. J04's fix alone isn't enough.
 
 #### J18: the stubs setting is read only once
 
