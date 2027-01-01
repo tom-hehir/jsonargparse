@@ -96,6 +96,7 @@ was awkward in these projects, rather than bugs.
 | [J34](inventory.md#j34) | A docstring-parser failure silently drops constructor parameters | bug | S3 |
 | [J35](inventory.md#j35) | Stale `--config` in nested parsers of a parser subclass | bug | S3 |
 | [J36](inventory.md#j36) | Tuple-keyed dicts keep string keys; tuple-key default dump doesn't reload | bug | S3 |
+| [J62](inventory.md#j62) | With `unset_sentinel=True`, a typed option in a mutually exclusive group fails when not given | bug | S3 |
 | [J38](inventory.md#j38) | Function as `class_path` judged by return annotation only | intended but awkward | S3 |
 | [J40](inventory.md#j40) | `null` accepted for non-Optional fields with a default (config only) | intended but awkward | S3 |
 | [J41](inventory.md#j41) | Dotted overrides can't reach list entries; links can't reach list or dict entries | missing feature | S3 |

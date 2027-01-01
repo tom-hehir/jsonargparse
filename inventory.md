@@ -991,6 +991,41 @@ Tried on 5.0.0: every case in the script parses, and the full test suite passes
 on Python 3.13. The fix for [J04](#j04) also cures the project's case, but not
 the `Any`, `object` or [J27](#j27) ones.
 
+#### <a id="j62"></a>J62 With `unset_sentinel=True`, a typed option in a mutually exclusive group fails when not given
+🟡 **S3** · small · likely-bug · hit in 1 of 6 · [`J62_exclusive_group_unset.py`](repros/J62_exclusive_group_unset.py)
+
+**In short:** with `set_parsing_settings(unset_sentinel=True)`, an option with a
+type other than `str` and no default, in a mutually exclusive group, fails the
+type check whenever it is not given. In an exclusive group that is every time
+another option is given.
+
+**Example:**
+
+```python
+set_parsing_settings(unset_sentinel=True)
+
+group = parser.add_mutually_exclusive_group()
+group.add_argument("--name", type=str)
+group.add_argument("--count", type=int)
+parser.parse_args(["--name=x"])
+# Parser key "count": int() argument must be a string, ... not 'NoneType'
+```
+
+**Why it happens:** `ActionsContainer.add_argument` gives an option without a
+default the sentinel, which the type check skips. An exclusive group is
+argparse's own class, so its options keep `None`.
+
+**Impact on us:** one project's status command stopped accepting one of its two
+options when we turned the setting on.
+
+**Status:** 4.51 ❌ 4.53 ❌ v5 ❌ (5.0.0), only with the setting on.
+
+**Workaround:** add the options to the parser as `X | None` with a default of
+`None`, and check after parsing that exactly one was given (what that project
+did).
+
+**Fix:** none tried.
+
 #### <a id="j60"></a>J60 With `unset_sentinel=True`, `--help` shows required options as `default: Unset`
 ⚪ **S4** · trivial · likely-bug · seen in 2 of 6 (with the setting on) · [`J60_help_default_unset.py`](repros/J60_help_default_unset.py)
 
@@ -1438,6 +1473,10 @@ and scripts that pop keys.
 > **🟢 Now documented**: the migration guide's "become required" entry says to use
 > `unset_sentinel=True` to accept `null`, and to set it only after moving to v5
 > ([#1046](https://github.com/mauvilsa/jsonargparse/pull/1046) on v4, [#1047](https://github.com/mauvilsa/jsonargparse/pull/1047) on main).
+
+**Update (2027-01-01):** we now turn `unset_sentinel=True` on in all our projects,
+instead of giving such parameters a default of `None`. Side effects met so far:
+[J60](#j60) and [J62](#j62).
 
 **In short:** on v5, a parameter typed `X | None` with no default is required.
 With the default settings it then can't be given `null`: an explicit `None`
