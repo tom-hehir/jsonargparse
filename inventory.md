@@ -401,7 +401,8 @@ it's rejected.
   validated. A scan of 4 projects found no other affected classes.
 - Checked again on 2027-01-01: that project parses each stage's own block a
   second time, as its own class, when it prepares a run. That parse does reject
-  bad values, so only the fields every stage shares go unchecked.
+  bad values, and `resources` and `inputs` are parsed on their own too, so few
+  settings really go unchecked.
 - It also makes parsing slower, because the unvalidated path walks through
   nested `class_path` values. Measured on 4.53.0 with the fix applied by hand,
   on that project's real run files (2026-11-26):
